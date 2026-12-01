@@ -147,7 +147,7 @@ import { MarketDataClient, OutputFormat } from "@marketdata/sdk";
 
 const client = new MarketDataClient();
 
-const csv = await client.stocks.candles("AAPL", {
+const csv = client.stocks.candles("AAPL", {
   resolution: "D",
   countback: 100,
   outputFormat: OutputFormat.CSV,
@@ -155,6 +155,27 @@ const csv = await client.stocks.candles("AAPL", {
 
 const filename = await csv.save("aapl_daily.csv");
 console.log(`CSV saved to: ${filename}`);
+```
+
+An intraday range split into yearly chunks also resolves to one CSV Blob: the header row once, then the rows of each chunk in order. A chunk with no data (a `404` or the API's no-data answer) adds no rows, and when no chunk has data the Blob is empty and `no_data` is `true`, so `save()` writes an empty file. A chunk that fails with another error rejects the whole call with that error.
+
+```typescript
+import { MarketDataClient, OutputFormat } from "@marketdata/sdk";
+
+const client = new MarketDataClient();
+
+const pending = client.stocks.candles("AAPL", {
+  resolution: "H",
+  from: "2023-01-01",
+  to: "2024-06-01",
+  outputFormat: OutputFormat.CSV,
+});
+
+if (await pending.hasData()) {
+  console.log(`CSV saved to: ${await pending.save("aapl_hourly.csv")}`);
+} else {
+  console.log("No candles in that range");
+}
 ```
 
 <a name="StockCandle"></a>
