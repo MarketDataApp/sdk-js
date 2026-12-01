@@ -4,6 +4,12 @@ import pRetry, { AbortError } from "p-retry";
 import { z } from "zod";
 import { APIStatusResult, globalApiStatus } from "@/apiStatus";
 import {
+	CSV_CHECK_MAX_BYTES,
+	isCsvNoData,
+	parseCsvStatusTable,
+	withoutByteOrderMark,
+} from "@/csv";
+import {
 	AuthenticationError,
 	BadRequestError,
 	type ErrorContext,
@@ -317,6 +323,16 @@ export class MarketDataClient implements IMarketDataClient {
 		);
 	}
 
+	/**
+	 * Turns a non-OK response into the SDK error for its status.
+	 *
+	 * @param response - The HTTP response.
+	 * @param service - The service path, used to check status before a retry.
+	 * @returns Never; it always throws.
+	 * @throws The status's `MarketDataClientError` subclass, with the API's
+	 *   `errmsg` from a JSON body or a CSV `s,errmsg` table, or the raw body
+	 *   otherwise. It is wrapped in `AbortError` unless the status is retried.
+	 */
 	private async _handleResponseError(
 		response: Response,
 		service?: string,
@@ -328,17 +344,17 @@ export class MarketDataClient implements IMarketDataClient {
 			const data = JSON.parse(text);
 			errmsg = data.errmsg || text;
 		} catch (error) {
-			this.logger.debug(
-				`Failed to parse error response: ${error instanceof Error ? error.message : String(error)}`,
-			);
+			const table = parseCsvStatusTable(text.replace(/^﻿/, ""), true);
+			if (table) {
+				errmsg = table.errmsg;
+			} else {
+				this.logger.debug(
+					`Failed to parse error response: ${error instanceof Error ? error.message : String(error)}`,
+				);
+			}
 		}
 
-		const context: ErrorContext = {
-			request_id: response.headers.get("cf-ray") ?? undefined,
-			status_code: response.status,
-			request_url: response.url,
-			timestamp: new Date(),
-		};
+		const context = this._errorContext(response);
 
 		const error = this._buildHttpError(
 			response.status,
@@ -352,6 +368,21 @@ export class MarketDataClient implements IMarketDataClient {
 		}
 
 		throw new AbortError(error);
+	}
+
+	/**
+	 * Builds the error context of a response.
+	 *
+	 * @param response - The HTTP response.
+	 * @returns Its request id, status, URL and the current time.
+	 */
+	private _errorContext(response: Response): ErrorContext {
+		return {
+			request_id: response.headers.get("cf-ray") ?? undefined,
+			status_code: response.status,
+			request_url: response.url,
+			timestamp: new Date(),
+		};
 	}
 
 	private _buildHttpError(
@@ -398,6 +429,20 @@ export class MarketDataClient implements IMarketDataClient {
 		return new NetworkError(e instanceof Error ? e.message : String(e));
 	}
 
+	/**
+	 * Sends one GET request and reads its response.
+	 *
+	 * @param url - The full request URL.
+	 * @param headers - The request headers.
+	 * @param params - The processed query parameters.
+	 * @param schema - The schema a JSON body is parsed with, if any.
+	 * @param service - The service path, used for status checks.
+	 * @param options - Rate-limit, abort, logging and 404 options.
+	 * @returns The parsed body: a Blob for CSV, the no-data sentinel or an
+	 *   empty Blob for a 404 unless `throwOn404` is set.
+	 * @throws `ServerError` for a retried 5xx, or `AbortError` wrapping the
+	 *   error of any other failure.
+	 */
 	private async _performFetch<T>(
 		url: URL,
 		headers: Record<string, string>,
@@ -469,7 +514,10 @@ export class MarketDataClient implements IMarketDataClient {
 			}
 
 			if (this._isCsvRequest(params, schema)) {
-				return this._handleCsvResponse(response) as unknown as T;
+				return (await this._handleCsvResponse(
+					response,
+					params?.headers === "false",
+				)) as unknown as T;
 			}
 
 			const json = await response.json();
@@ -557,14 +605,46 @@ export class MarketDataClient implements IMarketDataClient {
 		this.rateLimits = incoming;
 	}
 
-	private async _handleCsvResponse(response: Response): Promise<Blob> {
+	/**
+	 * Reads the body of a successful CSV response.
+	 *
+	 * @param response - The HTTP response, with a 2xx status.
+	 * @param headersOff - Whether the request turned the CSV header row off.
+	 * @returns The body without a leading byte order mark, or an empty Blob
+	 *   when it is the API's no-data placeholder or `no_data` table.
+	 * @throws BadRequestError When the body is a JSON error or a CSV table
+	 *   with `s` = `error`; the message is the API's `errmsg`.
+	 */
+	private async _handleCsvResponse(
+		response: Response,
+		headersOff: boolean,
+	): Promise<Blob> {
+		const empty = () => new Blob([], { type: "text/csv" });
 		const contentType = response.headers.get("content-type");
 		if (contentType?.includes("application/json")) {
 			const json = await response.json();
+			if (json?.s === "no_data") return empty();
 			const errmsg = truncateErrorBody(json.errmsg || JSON.stringify(json));
-			throw new BadRequestError(`API returned error: ${errmsg}`);
+			throw new BadRequestError(
+				`API returned error: ${errmsg}`,
+				this._errorContext(response),
+			);
 		}
-		return response.blob();
+
+		const blob = await withoutByteOrderMark(await response.blob());
+		if (blob.size > CSV_CHECK_MAX_BYTES) return blob;
+
+		const text = await blob.text();
+		if (isCsvNoData(text)) return empty();
+
+		// A headerless row starting with "error" is data unless headers are off.
+		const table = parseCsvStatusTable(text, headersOff);
+		if (table === null) return blob;
+		if (table.s === "no_data") return empty();
+		throw new BadRequestError(
+			`API returned error: ${truncateErrorBody(table.errmsg)}`,
+			this._errorContext(response),
+		);
 	}
 
 	private _getHeaders(
