@@ -26,6 +26,25 @@ export const formatDate = (date: Date | string | number): string => {
 	return String(date);
 };
 
+const EASTERN_DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
+	timeZone: "America/New_York",
+	year: "numeric",
+	month: "2-digit",
+	day: "2-digit",
+});
+
+/**
+ * Formats a moment as its calendar date in US/Eastern.
+ *
+ * @param now - The moment to format. Defaults to the current time.
+ * @returns The date as `YYYY-MM-DD`.
+ */
+export const easternDate = (now: Date = new Date()): string => {
+	const parts = EASTERN_DATE_FORMATTER.formatToParts(now);
+	const get = (type: string) => parts.find((p) => p.type === type)?.value;
+	return `${get("year")}-${get("month")}-${get("day")}`;
+};
+
 export const formatValue = (value: unknown): string | undefined => {
 	if (value === null || value === undefined) return undefined;
 	if (value === true || value === false) return String(value).toLowerCase();

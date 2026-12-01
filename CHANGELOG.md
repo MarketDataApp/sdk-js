@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `OptionsPricingModel` — exported type alias for the four named pricing models on options endpoints.
 - `OptionsPricingModelSchema` — exported Zod schema backing `OptionsPricingModel`.
 
+### Fixed
+
+- `stocks.earnings("AAPL", { countback: 4 })` now returns the four latest reports up to today. With no `from`, `to` or `date`, the SDK now sends `to` as today's date in US/Eastern. Before, it sent `countback` alone, and the API counted back from the end of its default window (today to three years ahead), so the call returned only upcoming reports. A `from`, `to` or `date` that the caller gives is sent unchanged.
+
 ### Security
 
 - **`.env` isolation** (Tier 2 fix, maintainer-approved): importing the SDK no

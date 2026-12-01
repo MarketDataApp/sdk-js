@@ -43,7 +43,9 @@ Fetches earnings data for a single symbol. With no dates the API returns only up
 - [`useHumanReadable`](../settings.md#human-readable) (optional): Use human-readable field names. Alias: `human`.
 - [`mode`](../settings.md#data-mode) (optional): The data mode to use.
 
-Additional endpoint-specific parameters (e.g. `from`, `to`, `date`) are passed through to the REST API as-is. See the [REST API Earnings documentation](https://www.marketdata.app/docs/api/stocks/earnings) for the complete list.
+Additional endpoint-specific parameters (e.g. `from`, `to`, `countback`, `date`) are passed through to the REST API as-is. See the [REST API Earnings documentation](https://www.marketdata.app/docs/api/stocks/earnings) for the complete list.
+
+A `countback` with no `from`, `to` or `date` is sent with `to` set to today's date in US/Eastern, so it returns the latest reports up to today. Without that anchor, the API would count back from the end of its default window, three years ahead, and return only upcoming reports. A `from`, `to` or `date` that you pass is sent unchanged.
 
 ### Returns
 
@@ -66,6 +68,24 @@ try {
       `FY${e.fiscalYear} Q${e.fiscalQuarter}: ` +
       `reported=${e.reportedEPS} estimated=${e.estimatedEPS}`
     );
+  }
+} catch (error) {
+  console.error(error);
+}
+```
+
+### Latest Reports
+
+```typescript
+import { MarketDataClient } from "@marketdata/sdk";
+
+const client = new MarketDataClient();
+
+try {
+  // The four latest reports up to today.
+  const earnings = await client.stocks.earnings("AAPL", { countback: 4 });
+  for (const e of earnings) {
+    console.log(`FY${e.fiscalYear} Q${e.fiscalQuarter}: reported=${e.reportedEPS}`);
   }
 } catch (error) {
   console.error(error);

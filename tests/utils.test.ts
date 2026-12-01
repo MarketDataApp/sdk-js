@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatValue, getDataRecords } from "@/utils";
+import { easternDate, formatDate, formatValue, getDataRecords } from "@/utils";
 
 describe("utils", () => {
 	describe("formatDate", () => {
@@ -89,6 +89,20 @@ describe("utils", () => {
 		it("handles all scalars (length 1)", () => {
 			const input = { s: "ok", count: 1 };
 			expect(getDataRecords(input)).toEqual([{ s: "ok", count: 1 }]);
+		});
+	});
+
+	describe("easternDate", () => {
+		it("returns the US/Eastern date when UTC is already on the next day (EST)", () => {
+			expect(easternDate(new Date("2026-12-02T03:30:00Z"))).toBe("2026-12-01");
+		});
+
+		it("returns the US/Eastern date when UTC is already on the next day (EDT)", () => {
+			expect(easternDate(new Date("2026-07-01T02:00:00Z"))).toBe("2026-06-30");
+		});
+
+		it("returns the same date at US/Eastern midnight", () => {
+			expect(easternDate(new Date("2026-12-01T05:00:00Z"))).toBe("2026-12-01");
 		});
 	});
 });
