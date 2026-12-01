@@ -16,9 +16,47 @@ import {
 	type MarketDataParams,
 	type TypedPromise,
 } from "@/types";
-import { encodePathSegment, MarketDataPromise, normalizeArgs } from "@/utils";
+import {
+	easternDate,
+	encodePathSegment,
+	MarketDataPromise,
+	normalizeArgs,
+} from "@/utils";
 import type { StocksResource } from "./index";
 
+/**
+ * Sets `to` to today's date in US/Eastern when `countback` is the only bound.
+ *
+ * @param query - The validated query parameters of the call.
+ * @returns A copy with `to` set when `query` has `countback` and none of
+ *   `from`, `to` or `date`; `query` itself otherwise.
+ */
+function anchorCountback(query: MarketDataParams): MarketDataParams {
+	if (
+		query.countback == null ||
+		query.from != null ||
+		query.to != null ||
+		query.date != null
+	) {
+		return query;
+	}
+	// Without a bound the API counts back from its default end, three years ahead.
+	return { ...query, to: easternDate() };
+}
+
+/**
+ * Fetches the earnings reports of one stock symbol.
+ *
+ * A `countback` with no `from`, `to` or `date` is sent with `to` set to
+ * today's date in US/Eastern, so it returns the latest reports up to today.
+ *
+ * @param symbol - The stock symbol, or an object form carrying `symbol`.
+ * @param params - Endpoint parameters (`from`, `to`, `countback`, `date`, ...)
+ *   and universal parameters.
+ * @returns A `MarketDataPromise` of the decoded reports, raw JSON or a CSV Blob.
+ *   It rejects with `ValidationError` for invalid input, or with the error
+ *   class of a failed request.
+ */
 export function earnings<
 	P extends Omit<StocksEarningsParams, "symbol"> & MarketDataParams,
 >(
@@ -69,7 +107,7 @@ export function earnings(
 
 	return this._fetch(
 		`${Endpoints.STOCKS_EARNINGS}${encodePathSegment(symbol)}/`,
-		queryParams as MarketDataParams,
+		anchorCountback(queryParams as MarketDataParams),
 		{
 			inputSchema: AlreadyValidatedSchema,
 			regularSchema: StockEarningsSchema,
