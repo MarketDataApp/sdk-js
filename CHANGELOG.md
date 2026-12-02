@@ -57,6 +57,10 @@ API- and behavior-compatible for legitimate consumers:
 - **CI hardening**: the CI workflow's `GITHUB_TOKEN` is now restricted to
   `contents: read`, and the publish workflow pins npm to the 11.x major instead
   of installing `npm@latest` while holding the OIDC publishing credential.
+- **Base URL without https**: the client now logs a warning when it is built with
+  a base URL that does not use `https:`, because the token could be read on the
+  network. `localhost`, `127.0.0.1` and `[::1]` do not log it. The warning has no
+  part of the URL or the token, and the client still accepts the URL.
 
 ## [1.0.0] - 2026-05-29
 
