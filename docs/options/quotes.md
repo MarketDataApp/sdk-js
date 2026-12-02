@@ -92,6 +92,31 @@ try {
 }
 ```
 
+### Multiple Contracts as CSV
+
+In CSV, several contracts resolve to one Blob: the header row once, then the rows of each contract. A contract with no data (a `404` or the API's no-data answer) adds no rows, and when no contract has data the Blob is empty and `no_data` is `true`. A contract that fails with another error rejects the whole call with that error.
+
+```typescript
+import { MarketDataClient, OutputFormat } from "@marketdata/sdk";
+
+const client = new MarketDataClient();
+
+try {
+  const pending = client.options.quotes(
+    ["AAPL271217C00250000", "AAPL271217P00250000"],
+    { outputFormat: OutputFormat.CSV },
+  );
+  if (await pending.hasData()) {
+    const filename = await pending.save("aapl_quotes.csv");
+    console.log(`CSV saved to: ${filename}`);
+  } else {
+    console.log("No data for these contracts");
+  }
+} catch (error) {
+  console.error(error);
+}
+```
+
 ### Priced With a Named Model
 
 ```typescript

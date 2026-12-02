@@ -1,7 +1,9 @@
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
+import { mergeCsvBlobs } from "@/csv";
 import { ValidationError } from "@/error";
 import { saveBlobToFile } from "@/fileUtils";
 import { Endpoints, Service } from "@/internalSettings";
+import { processParams } from "@/params";
 import { isNoData } from "@/resources/base";
 import {
 	type OptionsQuotesHumanResponse,
@@ -14,7 +16,7 @@ import {
 	OptionsPricingModelSchema,
 	type OptionsQuotesParams,
 } from "@/resources/options/types";
-import type { MarketDataParams, TypedPromise } from "@/types";
+import type { MarketDataParams, MarketDataResult, TypedPromise } from "@/types";
 import {
 	encodePathSegment,
 	getDataRecords,
@@ -25,10 +27,22 @@ import {
 import type { OptionsResource } from "./index";
 
 /**
+ * Fetches quotes for one or more option symbols, one request per symbol.
+ *
  * `model` picks the pricing model for `iv` and the greeks on a historical
  * request (`date`, `from` or `to`): one of `"bsm"`, `"bjs"`, `"crr"` or
  * `"baw"`. Omitted, American contracts price with `bjs` and European
  * contracts with `bsm`. See docs/options/quotes.md for the full contract.
+ * In CSV, the parts are merged into one Blob with the header row once; a
+ * symbol with no data adds no rows.
+ *
+ * @param symbols - One symbol, an array or a comma-separated list, or an
+ *   object form carrying `symbols`.
+ * @param params - Endpoint and universal parameters.
+ * @returns A `MarketDataPromise` of the decoded quotes or a CSV Blob, with
+ *   `no_data` true when no symbol has data. It rejects with
+ *   `ValidationError` for an unknown `model`, or with the error class of the
+ *   first failed symbol.
  */
 export function quotes<
 	P extends Omit<OptionsQuotesParams, "symbols"> & MarketDataParams,
@@ -90,15 +104,42 @@ export function quotes(
 
 	this.logger.debug("Fetching options quotes...");
 
-	let sentinelCount = 0;
-	const requests = symbols.map((symbol) => {
-		return this._makeRequest<Record<string, unknown>>(
+	const requestSymbol = (symbol: string) =>
+		this._makeRequest<Record<string, unknown>>(
 			`${Endpoints.OPTIONS_QUOTES}${encodePathSegment(symbol)}/`,
 			queryParams as MarketDataParams,
 			{
 				service: Service.OPTIONS_QUOTES,
 			},
-		).andThen((data) => {
+		);
+
+	const wire = processParams(
+		queryParams as MarketDataParams,
+		this.client.settings,
+	);
+	if (wire.format === "csv") {
+		const parts = symbols.map(
+			(symbol) => requestSymbol(symbol) as unknown as MarketDataResult<Blob>,
+		);
+		return MarketDataPromise.fromResult(
+			ResultAsync.combine(parts).andThen((blobs) =>
+				mergeCsvBlobs(blobs, wire.headers !== "false"),
+			),
+			saveBlobToFile,
+			{
+				format: "csv",
+				isNoData: (v) => v instanceof Blob && v.size === 0,
+			},
+		) as unknown as TypedPromise<
+			OptionsQuotesResponse,
+			OptionsQuotesHumanResponse,
+			OptionsQuotesParams & MarketDataParams
+		>;
+	}
+
+	let sentinelCount = 0;
+	const requests = symbols.map((symbol) => {
+		return requestSymbol(symbol).andThen((data) => {
 			if (isNoData(data)) {
 				sentinelCount++;
 				return okAsync([] as unknown as ReturnType<typeof getDataRecords>);

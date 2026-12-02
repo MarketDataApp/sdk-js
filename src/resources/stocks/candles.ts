@@ -1,7 +1,9 @@
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
+import { mergeCsvBlobs } from "@/csv";
 import { MarketDataClientError, NetworkError } from "@/error";
 import { saveBlobToFile } from "@/fileUtils";
 import { Endpoints, Service } from "@/internalSettings";
+import { processParams } from "@/params";
 import { isNoData } from "@/resources/base";
 import {
 	type StockCandleHumanRawResponse,
@@ -16,7 +18,7 @@ import {
 	type StocksCandlesParams,
 	StocksCandlesParamsSchema,
 } from "@/resources/stocks/types";
-import type { MarketDataParams, TypedPromise } from "@/types";
+import type { MarketDataParams, MarketDataResult, TypedPromise } from "@/types";
 
 import {
 	encodePathSegment,
@@ -27,6 +29,21 @@ import {
 } from "@/utils";
 import type { StocksResource } from "./index";
 
+/**
+ * Fetches the candles of one stock symbol.
+ *
+ * An intraday request over more than 365 days is split into ranges of 365
+ * days, fetched concurrently and merged. In CSV, the merged Blob has the
+ * header row once; a range with no data adds no rows.
+ *
+ * @param symbol - The stock symbol, or an object form carrying `symbol`.
+ * @param params - `resolution`, `from`, `to`, `countback` and the other
+ *   endpoint and universal parameters.
+ * @returns A `MarketDataPromise` of the decoded candles, raw JSON or a CSV
+ *   Blob, with `no_data` true when no range has data. It rejects with
+ *   `ValidationError` for invalid input, or with the error class of the
+ *   first failed range.
+ */
 export function candles<
 	P extends Omit<StocksCandlesParams, "symbol"> & MarketDataParams,
 >(
@@ -95,8 +112,7 @@ export function candles(
 		StockCandleHumanSchema,
 	);
 
-	let sentinelCount = 0;
-	const requests = ranges.map(([start, end]) => {
+	const requestRange = ([start, end]: [Date | undefined, Date | undefined]) => {
 		const rangeParams = { ...validated, from: start, to: end };
 		const { symbol, resolution, ...queryParams } = rangeParams;
 
@@ -114,16 +130,44 @@ export function candles(
 			),
 			(e) =>
 				e instanceof MarketDataClientError ? e : new NetworkError(String(e)),
-		)
-			.andThen((res) => res)
-			.andThen((res) => {
-				if (isNoData(res)) {
-					sentinelCount++;
-					return okAsync(emptyCandleResponse(isHuman));
-				}
-				return okAsync(res);
-			});
-	});
+		).andThen((res) => res);
+	};
+
+	const { symbol: _symbol, resolution: _resolution, ...baseQuery } = validated;
+	const wire = processParams(
+		baseQuery as MarketDataParams,
+		this.client.settings,
+	);
+	if (wire.format === "csv") {
+		const parts = ranges.map(
+			(range) => requestRange(range) as unknown as MarketDataResult<Blob>,
+		);
+		return MarketDataPromise.fromResult(
+			ResultAsync.combine(parts).andThen((blobs) =>
+				mergeCsvBlobs(blobs, wire.headers !== "false"),
+			),
+			saveBlobToFile,
+			{
+				format: "csv",
+				isNoData: (v) => v instanceof Blob && v.size === 0,
+			},
+		) as unknown as TypedPromise<
+			StockCandleResponse,
+			StockCandleHumanResponse,
+			StocksCandlesParams & MarketDataParams
+		>;
+	}
+
+	let sentinelCount = 0;
+	const requests = ranges.map((range) =>
+		requestRange(range).andThen((res) => {
+			if (isNoData(res)) {
+				sentinelCount++;
+				return okAsync(emptyCandleResponse(isHuman));
+			}
+			return okAsync(res);
+		}),
+	);
 
 	return MarketDataPromise.fromResult(
 		ResultAsync.combine(requests).map((responses) => {

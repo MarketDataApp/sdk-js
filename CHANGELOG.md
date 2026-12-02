@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `stocks.earnings("AAPL", { countback: 4 })` now returns the four latest reports up to today. With no `from`, `to` or `date`, the SDK now sends `to` as today's date in US/Eastern. Before, it sent `countback` alone, and the API counted back from the end of its default window (today to three years ahead), so the call returned only upcoming reports. A `from`, `to` or `date` that the caller gives is sent unchanged.
+- A CSV request now ends as the same request in JSON does. The API's CSV no-data answer on a `200` (the placeholder `0\r\n""\r\n`, or `""\r\n` with headers off, or a `no_data` table) resolves to an empty Blob with `no_data` true, and `save()` writes an empty file; before, the placeholder came back, and was saved, as the data. A CSV error table (`s,errmsg` with `error`) on a `2xx` now raises `BadRequestError` with the API's message instead of coming back as data, and on an error status the error keeps its class but its message is now the API's `errmsg` instead of the raw table. A `404` still resolves as no data, as in JSON. A leading UTF-8 byte order mark is removed from every CSV body.
+- `options.quotes()` for several symbols and `stocks.candles()` split into ranges now return CSV when CSV is requested: one Blob with the header row once, then the rows of each part, and `isCsv()` true. A part with no data (a `404` or the placeholder) adds no rows, a part that fails with an error status raises its error, and a call where no part has data resolves to an empty Blob with `no_data` true. Before, `options.quotes()` failed with `ValidationError` on any CSV part, and `stocks.candles()` resolved to `[]` and lost the rows.
 
 ### Security
 
