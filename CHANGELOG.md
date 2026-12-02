@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `OptionsQuotesParams.model`: the API's new optional `model` parameter, accepting `"bsm"`, `"bjs"`, `"crr"`, or `"baw"` for the pricing model on `options.quotes()` (API release 3.0.0).
 - `OptionsPricingModel` — exported type alias for the four named pricing models on options endpoints.
 - `OptionsPricingModelSchema` — exported Zod schema backing `OptionsPricingModel`.
+- `ForbiddenError.authorizedIp`: the IP the account is bound to, read from the `X-API-Authorized-IP` header of a 403 IP block. It is `undefined` on any other 403. `ForbiddenError` takes it as a new optional last constructor parameter. The SDK does not write it to its logs.
 
 ### Fixed
 
