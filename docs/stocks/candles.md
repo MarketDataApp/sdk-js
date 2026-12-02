@@ -45,7 +45,7 @@ Fetches historical candles for a single symbol.
 
 - `from` (string | Date, optional)
 
-  Start of the date range. Accepts a `Date`, or a string with an ISO date, Unix seconds, a spreadsheet date, or a [relative date](https://www.marketdata.app/docs/api/dates-and-times) that the API accepts, such as `yesterday` or `-5 days`.
+  Start of the date range. Accepts a `Date`, or a string with an ISO date, Unix seconds, a spreadsheet date, or a [relative date](https://www.marketdata.app/docs/api/dates-and-times) that the API accepts, such as `yesterday` or `-5 days`. A number from 1900 to 2099 is read as a year.
 
 - `to` (string | Date, optional)
 
