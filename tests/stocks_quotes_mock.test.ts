@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { APIStatusResult, globalApiStatus } from "@/apiStatus";
 import { MarketDataClient } from "@/client";
+import { ServerError } from "@/error";
 import { fetchMock } from "./setup";
 import { createMockResponse, loadMock } from "./test-utils";
 
@@ -11,7 +13,7 @@ describe("StocksResource Quotes (Mock Data)", () => {
 		const client = new MarketDataClient({ token: "test" });
 
 		fetchMock.mockImplementation(async (url: string) => {
-			if (url.includes("stocks/bulkquotes/")) {
+			if (url.includes("stocks/quotes/")) {
 				return createMockResponse({ json: mockData });
 			}
 			return createMockResponse({ ok: false, status: 404, text: "Not Found" });
@@ -39,7 +41,7 @@ describe("StocksResource Quotes (Mock Data)", () => {
 		const client = new MarketDataClient({ token: "test" });
 
 		fetchMock.mockImplementation(async (url: string) => {
-			if (url.includes("stocks/bulkquotes/")) {
+			if (url.includes("stocks/quotes/")) {
 				return createMockResponse({ json: mockHumanData });
 			}
 			return createMockResponse({ ok: false, status: 404, text: "Not Found" });
@@ -64,7 +66,7 @@ describe("StocksResource Quotes (Mock Data)", () => {
 		const client = new MarketDataClient({ token: "test" });
 
 		fetchMock.mockImplementation(async (url: string) => {
-			if (url.includes("stocks/bulkquotes/")) {
+			if (url.includes("stocks/quotes/")) {
 				return createMockResponse({ json: mockData });
 			}
 			return createMockResponse({ ok: false, status: 404, text: "Not Found" });
@@ -88,5 +90,47 @@ describe("StocksResource Quotes (Mock Data)", () => {
 		);
 		expect(url.searchParams.get("52week")).toBe("true");
 		expect(url.searchParams.get("extended")).toBe("true");
+	});
+
+	it.each([
+		["one symbol", "AAPL", "AAPL"],
+		["several symbols", ["AAPL", "MSFT"], "AAPL,MSFT"],
+	])("quotes sends %s to /v1/stocks/quotes/", async (_, symbols, sent) => {
+		const client = new MarketDataClient({ token: "test" });
+
+		fetchMock.mockImplementation(async () =>
+			createMockResponse({ json: mockData }),
+		);
+
+		await client.stocks.quotes(symbols);
+
+		const urls = fetchMock.mock.calls
+			.map((call) => new URL(call[0]))
+			.filter((url) => url.pathname.startsWith("/v1/stocks/"));
+		expect(urls).toHaveLength(1);
+		expect(urls[0].pathname).toBe("/v1/stocks/quotes/");
+		expect(urls[0].searchParams.get("symbols")).toBe(sent);
+	});
+
+	it("quotes checks the status of /v1/stocks/quotes/ before a retry", async () => {
+		const client = new MarketDataClient({ token: "test" });
+		const getApiStatus = vi
+			.spyOn(globalApiStatus, "getApiStatus")
+			.mockResolvedValue(APIStatusResult.OFFLINE);
+
+		fetchMock.mockImplementation(async () =>
+			createMockResponse({ ok: false, status: 502, text: "Error" }),
+		);
+
+		try {
+			await expect(client.stocks.quotes("AAPL")).rejects.toBeInstanceOf(
+				ServerError,
+			);
+			expect(getApiStatus.mock.calls.map((call) => call[1])).toContain(
+				"/v1/stocks/quotes/",
+			);
+		} finally {
+			getApiStatus.mockRestore();
+		}
 	});
 });
