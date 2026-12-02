@@ -119,6 +119,31 @@ export const splitDatesByTimeframe = (
 	return ranges;
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Splits a span into date ranges that share no day, for an API that includes
+ * both the `from` and the `to` day.
+ *
+ * @param start - The start of the span; the first range starts here.
+ * @param end - The end of the span; the last range ends here.
+ * @param days - The number of calendar days in every range but the last, which
+ *   has at most one more.
+ * @returns The ranges in order, each starting the UTC day after the previous
+ *   one ends.
+ * @throws Error when `start` is not before `end`.
+ */
+export const splitIntoInclusiveDateRanges = (
+	start: Date,
+	end: Date,
+	days: number,
+): [Date, Date][] =>
+	splitDatesByTimeframe(start, end, days).map(([from, to], i, ranges) =>
+		i === ranges.length - 1
+			? [from, to]
+			: [from, new Date(to.getTime() - DAY_MS)],
+	);
+
 /**
  * Encodes a caller-supplied value for use as a single URL path segment so it
  * cannot smuggle extra segments (`/`, `../`) or truncate the path (`?`, `#`)
