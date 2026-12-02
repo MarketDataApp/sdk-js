@@ -96,6 +96,7 @@ const client = new MarketDataClient({
   token: 'YOUR_API_TOKEN',           // Optional
   baseUrl: 'https://api.marketdata.app',  // Optional
   apiVersion: 'v1',                   // Optional
+  maxResponseBytes: 250_000_000,      // Optional, default: 250 MB
   maxRetries: 3,                      // Optional, default: 3
   retryInitialWait: 0.5,             // Optional, default: 0.5 seconds
   retryMaxWait: 5,                    // Optional, default: 5 seconds

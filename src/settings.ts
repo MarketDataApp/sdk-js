@@ -31,6 +31,7 @@ export const MarketDataSettingsSchema = z.object({
 	marketdataColumns: CommaSeparatedStringArray.optional(),
 	marketdataDateFormat: z.enum(DateFormat).optional(),
 	marketdataLoggingLevel: LogLevelFromString.optional(),
+	marketdataMaxResponseBytes: z.coerce.number().int().positive().optional(),
 	marketdataMaxRetries: z.coerce.number().optional().default(3),
 	marketdataMode: z.enum(Mode).optional(),
 	marketdataOutputFormat: z
@@ -68,6 +69,7 @@ export const loadSettings = (
 		marketdataColumns: env("MARKETDATA_COLUMNS"),
 		marketdataDateFormat: env("MARKETDATA_DATE_FORMAT"),
 		marketdataLoggingLevel: env("MARKETDATA_LOGGING_LEVEL"),
+		marketdataMaxResponseBytes: env("MARKETDATA_MAX_RESPONSE_BYTES"),
 		marketdataMaxRetries: env("MARKETDATA_MAX_RETRIES"),
 		marketdataMode: env("MARKETDATA_MODE"),
 		marketdataOutputFormat: env("MARKETDATA_OUTPUT_FORMAT"),

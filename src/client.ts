@@ -4,6 +4,11 @@ import pRetry, { AbortError } from "p-retry";
 import { z } from "zod";
 import { APIStatusResult, globalApiStatus } from "@/apiStatus";
 import {
+	DEFAULT_MAX_RESPONSE_BYTES,
+	limitBody,
+	type ResponseBody,
+} from "@/bodyLimit";
+import {
 	CSV_CHECK_MAX_BYTES,
 	isCsvNoData,
 	parseCsvStatusTable,
@@ -106,11 +111,18 @@ export class MarketDataClient implements IMarketDataClient {
 		return this.settings.marketdataToken;
 	}
 
+	/**
+	 * Builds the client and starts the startup validation.
+	 *
+	 * @param config - The client configuration; the environment fills the rest.
+	 * @throws An error when a setting is not valid.
+	 */
 	constructor(config: MarketDataConfig = {}) {
 		this.settings = loadSettings({
 			marketdataToken: config.token,
 			marketdataBaseUrl: config.baseUrl,
 			marketdataApiVersion: config.apiVersion,
+			marketdataMaxResponseBytes: config.maxResponseBytes,
 			marketdataMaxRetries: config.maxRetries,
 			marketdataRetryInitialWait: config.retryInitialWait,
 			marketdataRetryFactor: config.retryFactor,
@@ -332,12 +344,13 @@ export class MarketDataClient implements IMarketDataClient {
 	 * @throws The status's `MarketDataClientError` subclass, with the API's
 	 *   `errmsg` from a JSON body or a CSV `s,errmsg` table, or the raw body
 	 *   otherwise. It is wrapped in `AbortError` unless the status is retried.
+	 *   `ParseError` when the body is over `maxResponseBytes`.
 	 */
 	private async _handleResponseError(
 		response: Response,
 		service?: string,
 	): Promise<never> {
-		const text = await response.text();
+		const text = await this._limitedBody(response).text();
 		let errmsg = text;
 
 		try {
@@ -520,7 +533,7 @@ export class MarketDataClient implements IMarketDataClient {
 				)) as unknown as T;
 			}
 
-			const json = await response.json();
+			const json = await this._limitedBody(response).json();
 			// this.logger.debug(
 			// 	`Response JSON: ${JSON.stringify(json).substring(0, 200)}`,
 			// );
@@ -606,6 +619,21 @@ export class MarketDataClient implements IMarketDataClient {
 	}
 
 	/**
+	 * Gives the body of a response, limited to `maxResponseBytes`.
+	 *
+	 * @param response - The HTTP response, with its body not read yet.
+	 * @returns The body to read.
+	 * @throws ParseError When `Content-Length` is already over the limit.
+	 */
+	private _limitedBody(response: Response): ResponseBody {
+		return limitBody(
+			response,
+			this.settings.marketdataMaxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES,
+			this._errorContext(response),
+		);
+	}
+
+	/**
 	 * Reads the body of a successful CSV response.
 	 *
 	 * @param response - The HTTP response, with a 2xx status.
@@ -614,6 +642,7 @@ export class MarketDataClient implements IMarketDataClient {
 	 *   when it is the API's no-data placeholder or `no_data` table.
 	 * @throws BadRequestError When the body is a JSON error or a CSV table
 	 *   with `s` = `error`; the message is the API's `errmsg`.
+	 * @throws ParseError When the body is over `maxResponseBytes`.
 	 */
 	private async _handleCsvResponse(
 		response: Response,
@@ -622,7 +651,7 @@ export class MarketDataClient implements IMarketDataClient {
 		const empty = () => new Blob([], { type: "text/csv" });
 		const contentType = response.headers.get("content-type");
 		if (contentType?.includes("application/json")) {
-			const json = await response.json();
+			const json = await this._limitedBody(response).json();
 			if (json?.s === "no_data") return empty();
 			const errmsg = truncateErrorBody(json.errmsg || JSON.stringify(json));
 			throw new BadRequestError(
@@ -631,7 +660,9 @@ export class MarketDataClient implements IMarketDataClient {
 			);
 		}
 
-		const blob = await withoutByteOrderMark(await response.blob());
+		const blob = await withoutByteOrderMark(
+			await this._limitedBody(response).blob(),
+		);
 		if (blob.size > CSV_CHECK_MAX_BYTES) return blob;
 
 		const text = await blob.text();
