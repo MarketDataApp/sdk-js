@@ -23,9 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `stocks.candles()` split into ranges (an intraday request over more than 365 days) no longer returns the candles of the day between two ranges twice, in JSON or in CSV. The API includes the `to` day, and each range started on the day the previous one ended; now each range starts the day after. Every day from `from` to `to` is still requested.
 - `stocks.candles()` now accepts the date forms that the API accepts:
   - An intraday request for one day (`from` equal to `to`) returns that day. Before, it threw `Error("start must be before end")`.
-  - Unix seconds and spreadsheet dates as a string, words such as `yesterday`, and relative ranges such as `-5 days` or `60` work. Before, they threw, never returned, or were read as a year (`60` as 1960, `45721` as the year 45721). Unix seconds and spreadsheet dates are split into ranges like any other date; words and relative ranges are sent as given in one request. A number from 1900 to 2099 is still read as a year.
+  - Unix seconds and spreadsheet dates as a string, words such as `yesterday`, and relative ranges such as `-5 days` or `60` work. Before, they threw, never returned, or were read as a year (`60` as 1960, `2025` as the year 2025, `45721` as the year 45721). Unix seconds and spreadsheet dates are split into ranges like any other date; words and relative ranges are sent as given in one request. A number under 10000 counts days back, as in the API and in sdk-py, so `2025` now means 2025 days back; for the year, pass `2025-01-01`.
   - Minutes as a number (`1`, `5`, `15`) are split over more than 365 days, as the docs said. Before, the API refused them with a `413`.
-  - Dates that the API refuses, such as a `from` after `to` or text that is not a date, now reject with `BadRequestError` and the API's message. Before, they threw `Error` or `RangeError` synchronously, or never returned.
+  - Dates that the API refuses, such as a `from` after `to` or text that is not a date, now reject with `BadRequestError` and the API's message. Before, they threw `Error` or `RangeError` synchronously, or never returned (the process ran out of memory).
 
 ### Security
 

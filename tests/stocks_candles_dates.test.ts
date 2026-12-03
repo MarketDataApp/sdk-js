@@ -180,7 +180,7 @@ describe("stocks.candles: from and to", () => {
 			]);
 		});
 
-		it.each(["60", "-60", "1741184000000"])(
+		it.each(["60", "-60", "1900", "2025", " 2025 ", "1741184000000"])(
 			"sends %s as given in one request",
 			async (from) => {
 				const requested = mockCandles();
@@ -191,12 +191,20 @@ describe("stocks.candles: from and to", () => {
 			},
 		);
 
-		it("reads a four-digit year as a year", async () => {
+		it("sends a four-digit number as given for D and as to", async () => {
 			const requested = mockCandles();
 
-			await client.stocks.candles("AAPL", { resolution: "H", from: "2025" });
+			await client.stocks.candles("AAPL", { resolution: "D", from: "2025" });
+			await client.stocks.candles("AAPL", {
+				resolution: "H",
+				from: "2023-03-06",
+				to: "2025",
+			});
 
-			expect(requested).toEqual([["2025-01-01", "2025-06-02"]]);
+			expect(requested).toEqual([
+				["2025", null],
+				["2023-03-06", "2025"],
+			]);
 		});
 	});
 

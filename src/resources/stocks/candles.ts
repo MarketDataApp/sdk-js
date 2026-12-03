@@ -250,15 +250,12 @@ function readNumericDay(value: number): Date | undefined {
  * Reads a `from` or `to`.
  *
  * @param value - The value as the caller gave it.
- * @returns The value to send, with its day when the SDK can read it. A number
- *   other than a year, or text that is not a date, is sent as given.
+ * @returns The value to send, with its day when the SDK can read it. A number,
+ *   or text that is not a date, is sent as given.
  */
 function readBound(value: Date | string): DateBound {
-	if (typeof value === "string") {
-		const isYear = /^(?:19|20)\d\d$/.test(value);
-		if (!isYear && /^[+-]?\d+(?:\.\d+)?$/.test(value)) {
-			return { day: readNumericDay(Number(value)), wire: value };
-		}
+	if (typeof value === "string" && /^\s*[+-]?\d+(?:\.\d+)?\s*$/.test(value)) {
+		return { day: readNumericDay(Number(value)), wire: value };
 	}
 	const date = new Date(value);
 	return Number.isNaN(date.getTime())
