@@ -95,7 +95,7 @@ export class ServerError extends MarketDataClientError {}
 /** Transport-level failure: DNS, connection refused, TLS, or the 99s timeout. */
 export class NetworkError extends MarketDataClientError {}
 
-/** Response body failed schema validation or JSON parsing. */
+/** Response body failed schema validation or JSON parsing, or is too large. */
 export class ParseError extends MarketDataClientError {}
 
 /**

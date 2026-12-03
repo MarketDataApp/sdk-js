@@ -23,6 +23,7 @@ interface MarketDataConfig {
   token?: string;
   baseUrl?: string;
   apiVersion?: string;
+  maxResponseBytes?: number;
   maxRetries?: number;
   retryInitialWait?: number;
   retryMaxWait?: number;
@@ -72,6 +73,7 @@ Creates and configures a new `MarketDataClient` instance. This initializes the c
   - `token` (string): The authentication token. Falls back to `MARKETDATA_TOKEN` environment variable if not provided.
   - `baseUrl` (string): Override the API base URL. Defaults to `https://api.marketdata.app`.
   - `apiVersion` (string): Override the API version. Defaults to `v1`.
+  - `maxResponseBytes` (number): The largest response body to read, in bytes, counted after decompression. A larger body stops the download and rejects with `ParseError`, and the request is not retried. The limit applies to each response, so each part of a call for several symbols has its own. If you replace the global `fetch` with one whose responses have no web stream, only `Content-Length` is checked. Must be a whole number above 0. Defaults to `250000000` (250 MB).
   - `maxRetries` (number): Maximum retry attempts for retriable errors. Defaults to `3`.
   - `retryInitialWait` (number): Initial wait in seconds before the first retry. Defaults to `0.5`.
   - `retryMaxWait` (number): Maximum wait in seconds between retries. Defaults to `10`.
@@ -205,7 +207,7 @@ try {
 | `RateLimitError`       | 429 — per-minute/day rate limit exceeded                                                                                                                                                                                 |
 | `ServerError`          | 5xx — retriable, server-side failure                                                                                                                                                                                     |
 | `NetworkError`         | Transport failure: DNS, connection, TLS, or 99s timeout                                                                                                                                                                  |
-| `ParseError`           | Response body failed schema or JSON parsing                                                                                                                                                                              |
+| `ParseError`           | Response body failed schema or JSON parsing, or is larger than `maxResponseBytes`                                                                                                                                        |
 | `ValidationError`      | Client-side input validation failure (before the network call)                                                                                                                                                           |
 
 <a name="NoData"></a>
