@@ -1,15 +1,18 @@
+import { once } from "node:events";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspect } from "node:util";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { MarketDataClient } from "@/client";
 import { OutputFormat } from "@/enums";
 import { BadRequestError, NetworkError, ValidationError } from "@/error";
 import { saveBlobToFile } from "@/fileUtils";
 import type { Logger, LogLevel } from "@/logger";
 import { encodePathSegment, transformHumanKeys } from "@/utils";
-import { fetchMock } from "./setup";
+import { fetchMock, realFetch } from "./setup";
 import { createMockResponse } from "./test-utils";
 
 class CapturingLogger implements Logger {
@@ -218,12 +221,20 @@ describe("security hardening", () => {
 		it.each(["FAKEaaabbbFAKE", "FAKEaaabbbFAKE\n"])(
 			"sends the token %j without a trailing line break",
 			async (token) => {
-				fetchMock.mockImplementation(usesRealHeaderCheck);
-				const client = new MarketDataClient({ token });
-				await client.ready;
+				const received: (string | undefined)[] = [];
+				const server = createServer((request, response) => {
+					received.push(request.headers.authorization);
+					response.setHeader("Content-Type", "application/json").end("{}");
+				}).listen(0, "127.0.0.1");
+				onTestFinished(() => void server.close());
+				await once(server, "listening");
+				const { port } = server.address() as AddressInfo;
+				fetchMock.mockImplementation(realFetch);
 
-				const sent = new Headers(fetchMock.mock.calls[0][1].headers);
-				expect(sent.get("Authorization")).toBe("Bearer FAKEaaabbbFAKE");
+				const baseUrl = `http://127.0.0.1:${port}`;
+				await new MarketDataClient({ token, baseUrl }).ready;
+
+				expect(received).toEqual(["Bearer FAKEaaabbbFAKE"]);
 			},
 		);
 	});
