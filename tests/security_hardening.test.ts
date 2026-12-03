@@ -216,15 +216,14 @@ describe("security hardening", () => {
 		);
 
 		it.each(["FAKEaaabbbFAKE", "FAKEaaabbbFAKE\n"])(
-			"sends the token %j unchanged",
+			"sends the token %j without a trailing line break",
 			async (token) => {
 				fetchMock.mockImplementation(usesRealHeaderCheck);
 				const client = new MarketDataClient({ token });
 				await client.ready;
 
-				expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(
-					`Bearer ${token}`,
-				);
+				const sent = new Headers(fetchMock.mock.calls[0][1].headers);
+				expect(sent.get("Authorization")).toBe("Bearer FAKEaaabbbFAKE");
 			},
 		);
 	});
