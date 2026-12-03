@@ -22,8 +22,8 @@ describe("Arbitrary Parameters", () => {
 			.catch(() => undefined);
 
 		const calls = fetchMock.mock.calls;
-		const quotesCall = calls.find((call) =>
-			call[0].includes("stocks/bulkquotes"),
+		const quotesCall = calls.find(
+			(call) => new URL(call[0]).pathname === "/v1/stocks/quotes/",
 		);
 
 		if (!quotesCall) {
