@@ -201,12 +201,31 @@ try {
 | `BadRequestError`      | 400 — malformed request or invalid parameters                                                                                                                                                                            |
 | `NotFoundError`        | 404 — exported but not thrown by default. The SDK translates 404 into an empty response with `no_data: true`; see [no-data handling](#no-data-responses). The one exception is `/user/`, which opts into the throw path. |
 | `PaymentRequiredError` | 402 — request denied by your plan (data older than your plan allows, premium endpoint on Free/Trial, or `mode=cached` on Free/Trial)                                                                                     |
-| `ForbiddenError`       | 403 — access denied. Typically the multi-IP block: the account is temporarily locked when used from more than one IP. Wait ~5 minutes and retry.                                                                         |
+| `ForbiddenError`       | 403 — access denied. Typically the multi-IP block: the account is temporarily locked when used from more than one IP. Wait ~5 minutes and retry. See [IP blocks](#ip-blocks).                                            |
 | `RateLimitError`       | 429 — per-minute/day rate limit exceeded                                                                                                                                                                                 |
 | `ServerError`          | 5xx — retriable, server-side failure                                                                                                                                                                                     |
 | `NetworkError`         | Transport failure: DNS, connection, TLS, or 99s timeout                                                                                                                                                                  |
 | `ParseError`           | Response body failed schema or JSON parsing                                                                                                                                                                              |
 | `ValidationError`      | Client-side input validation failure (before the network call)                                                                                                                                                           |
+
+<a name="IpBlocks"></a>
+### IP blocks
+
+When the API blocks a call because it came from another IP, `ForbiddenError.authorizedIp` is the IP your account is bound to. It comes from the `X-API-Authorized-IP` response header, and it is `undefined` on a 403 that is not an IP block.
+
+```typescript
+import { ForbiddenError } from "@marketdata/sdk";
+
+try {
+  await client.stocks.prices("AAPL");
+} catch (err) {
+  if (err instanceof ForbiddenError && err.authorizedIp) {
+    console.log(`Your account is bound to ${err.authorizedIp}`);
+  }
+}
+```
+
+The SDK does not write this IP to its logs.
 
 <a name="NoData"></a>
 ### No-data responses

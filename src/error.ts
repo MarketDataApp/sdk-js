@@ -73,7 +73,26 @@ export class PaymentRequiredError extends MarketDataClientError {}
  * temporarily locked because it was used from more than one IP. Wait ~5
  * minutes and retry.
  */
-export class ForbiddenError extends MarketDataClientError {}
+export class ForbiddenError extends MarketDataClientError {
+	/** The IP the account is bound to, when the API names it on an IP block. */
+	public readonly authorizedIp?: string;
+
+	/**
+	 * Builds the error.
+	 *
+	 * @param message - The error message.
+	 * @param context - The request context.
+	 * @param authorizedIp - The IP the account is bound to, if known.
+	 */
+	constructor(
+		message: string,
+		context: ErrorContext = {},
+		authorizedIp?: string,
+	) {
+		super(message, context);
+		this.authorizedIp = authorizedIp;
+	}
+}
 
 /**
  * HTTP 404 — the server has no data matching the query. SDK surfaces this as
