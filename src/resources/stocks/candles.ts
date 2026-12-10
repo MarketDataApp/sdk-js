@@ -21,6 +21,7 @@ import {
 import type { MarketDataParams, MarketDataResult, TypedPromise } from "@/types";
 
 import {
+	easternDate,
 	encodePathSegment,
 	getDataRecords,
 	MarketDataPromise,
@@ -29,12 +30,23 @@ import {
 } from "@/utils";
 import type { StocksResource } from "./index";
 
+type CandleRange = [from?: Date | string, to?: Date | string];
+
+interface DateBound {
+	/** The calendar day, when the SDK can read it. */
+	day?: Date;
+	/** The value to send. */
+	wire: Date | string;
+}
+
 /**
  * Fetches the candles of one stock symbol.
  *
  * An intraday request over more than 365 days is split into ranges of 365
  * days that share no day, fetched concurrently and merged. In CSV, the merged
- * Blob has the header row once; a range with no data adds no rows.
+ * Blob has the header row once; a range with no data adds no rows. A `from` or
+ * `to` that only the API can read, such as `yesterday`, is sent as given in one
+ * request.
  *
  * @param symbol - The stock symbol, or an object form carrying `symbol`.
  * @param params - `resolution`, `from`, `to`, `countback` and the other
@@ -42,7 +54,7 @@ import type { StocksResource } from "./index";
  * @returns A `MarketDataPromise` of the decoded candles, raw JSON or a CSV
  *   Blob, with `no_data` true when no range has data. It rejects with
  *   `ValidationError` for invalid input, or with the error class of the
- *   first failed range.
+ *   first failed range, such as `BadRequestError` for dates the API refuses.
  */
 export function candles<
 	P extends Omit<StocksCandlesParams, "symbol"> & MarketDataParams,
@@ -90,13 +102,11 @@ export function candles(
 
 	const validated = normalization.value;
 
-	const fromDate = validated.from ? new Date(validated.from) : undefined;
-	const toDate = validated.to ? new Date(validated.to) : new Date();
-
-	const ranges: [Date | undefined, Date | undefined][] =
-		fromDate && isIntraday(validated.resolution as string)
-			? splitIntoInclusiveDateRanges(fromDate, toDate, 365)
-			: [[fromDate, toDate]];
+	const ranges = candleRanges(
+		validated.resolution as string,
+		validated.from as Date | string | undefined,
+		validated.to as Date | string | undefined,
+	);
 
 	this.logger.debug("Fetching stock candles...");
 
@@ -112,7 +122,7 @@ export function candles(
 		StockCandleHumanSchema,
 	);
 
-	const requestRange = ([start, end]: [Date | undefined, Date | undefined]) => {
+	const requestRange = ([start, end]: CandleRange) => {
 		const rangeParams = { ...validated, from: start, to: end };
 		const { symbol, resolution, ...queryParams } = rangeParams;
 
@@ -212,8 +222,82 @@ function emptyCandleResponse(
 	} as StockCandleRawResponse;
 }
 
+/**
+ * Tells whether a resolution is in minutes or hours.
+ *
+ * @param resolution - The candle resolution.
+ * @returns True for minutes as a number, `H`, `2H`, `minutely` or `hourly`.
+ */
 function isIntraday(resolution: string): boolean {
-	return /^(?:[1-9]\d*H|H|minutely|hourly)$/i.test(resolution);
+	return /^(?:[1-9]\d*H?|H|minutely|hourly)$/i.test(resolution);
+}
+
+/**
+ * Reads the calendar day of a number, with the API's rule.
+ *
+ * @param value - A spreadsheet date or Unix seconds.
+ * @returns The US/Eastern day at midnight UTC, or `undefined` for a number the
+ *   API does not read as a date.
+ */
+function readNumericDay(value: number): Date | undefined {
+	if (value < 10_000 || value >= 1e10) return undefined;
+	return value < 200_000
+		? new Date(Date.UTC(1899, 11, 30 + Math.floor(value)))
+		: new Date(easternDate(new Date(value * 1000)));
+}
+
+/**
+ * Reads a `from` or `to`.
+ *
+ * @param value - The value as the caller gave it.
+ * @returns The value to send, with its day when the SDK can read it. A number,
+ *   or text that is not a date, is sent as given.
+ */
+function readBound(value: Date | string): DateBound {
+	if (typeof value === "string" && /^\s*[+-]?\d+(?:\.\d+)?\s*$/.test(value)) {
+		return { day: readNumericDay(Number(value)), wire: value };
+	}
+	const date = new Date(value);
+	return Number.isNaN(date.getTime())
+		? { wire: value }
+		: { day: date, wire: date };
+}
+
+/**
+ * Plans the requests of a candles call.
+ *
+ * @param resolution - The candle resolution.
+ * @param from - The start, as the caller gave it.
+ * @param to - The end, as the caller gave it. Without it, the end is today,
+ *   unless only the API can read `from`.
+ * @returns One range, or ranges of 365 days for an intraday resolution over
+ *   more than that.
+ */
+function candleRanges(
+	resolution: string,
+	from?: Date | string,
+	to?: Date | string,
+): CandleRange[] {
+	const start = from ? readBound(from) : undefined;
+	const onlyApiReadsFrom = start !== undefined && start.day === undefined;
+	const lastMoment = to || (onlyApiReadsFrom ? undefined : new Date());
+	const end = lastMoment ? readBound(lastMoment) : undefined;
+	if (
+		!isIntraday(resolution) ||
+		!start?.day ||
+		!end?.day ||
+		start.day >= end.day
+	) {
+		return [[start?.wire, end?.wire]];
+	}
+	const ranges: CandleRange[] = splitIntoInclusiveDateRanges(
+		start.day,
+		end.day,
+		365,
+	);
+	ranges[0][0] = start.wire;
+	ranges[ranges.length - 1][1] = end.wire;
+	return ranges;
 }
 
 function mergeResponses<T extends Record<string, unknown>>(responses: T[]): T {
