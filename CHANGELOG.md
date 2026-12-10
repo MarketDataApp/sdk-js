@@ -50,6 +50,10 @@ API- and behavior-compatible for legitimate consumers:
 - **Credential redaction**: the startup debug log now fully masks tokens shorter
   than 8 characters instead of revealing the last 4 (which could be the entire
   token).
+- **Token out of errors and logs**: a token that a header cannot carry, such as one
+  with a line break inside it, no longer appears in the `NetworkError` of a request
+  or in the startup warning. The request fails with `NetworkError` as before, and
+  its message now says to check the token. Other tokens are sent as before.
 - **Bounded error messages**: response bodies copied into thrown error messages
   are capped at 512 characters, so a hostile or malformed API response cannot
   balloon errors and log output.

@@ -1,6 +1,7 @@
 import { beforeEach, type Mock, vi } from "vitest";
 import { createMockResponse } from "./test-utils";
 
+const realFetch = global.fetch;
 const fetchMock: Mock = vi.fn();
 global.fetch = fetchMock;
 
@@ -47,4 +48,4 @@ beforeEach(() => {
 	});
 });
 
-export { fetchMock };
+export { fetchMock, realFetch };

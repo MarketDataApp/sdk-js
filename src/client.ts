@@ -63,6 +63,23 @@ function truncateErrorBody(body: unknown): string {
 	return `${text.slice(0, MAX_ERROR_BODY_CHARS)}… [truncated ${text.length - MAX_ERROR_BODY_CHARS} chars]`;
 }
 
+/**
+ * Checks that `fetch` accepts the headers, because it quotes a refused value,
+ * such as the API token, in its own error.
+ *
+ * @param headers - The request headers.
+ * @throws NetworkError When a header cannot be sent; the message has no value.
+ */
+function assertSendableHeaders(headers: Record<string, string>): void {
+	try {
+		new Headers(headers);
+	} catch {
+		throw new NetworkError(
+			"A request header has a character that HTTP does not allow; check the API token for line breaks",
+		);
+	}
+}
+
 /** A path segment that URL parsing treats as `.` or `..`, literal or percent-encoded. */
 const DOT_SEGMENT = /^(?:\.|%2e){1,2}$/i;
 
@@ -489,6 +506,7 @@ export class MarketDataClient implements IMarketDataClient {
 				? AbortSignal.any([options.signal, timeoutSignal])
 				: timeoutSignal;
 
+			assertSendableHeaders(headers);
 			const response = await fetch(url.toString(), {
 				headers,
 				method: "GET",
