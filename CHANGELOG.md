@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `maxResponseBytes` client option, and `MARKETDATA_MAX_RESPONSE_BYTES`: the largest response body to read, in bytes. The default is 250,000,000 (250 MB). See the response body cap under Security.
 - `OptionsChainParams.dte` also accepts a `string`, in the forms the API documents (API release 2.0.0). A `number` works as before.
 - `OptionsChainParams.model`: the API's new optional `model` parameter, accepting `"bsm"`, `"bjs"`, `"crr"`, or `"baw"` for the pricing model on `options.chain()` (API release 3.0.0).
 - `OptionsQuotesParams.model`: the API's new optional `model` parameter, accepting `"bsm"`, `"bjs"`, `"crr"`, or `"baw"` for the pricing model on `options.quotes()` (API release 3.0.0).
@@ -33,6 +34,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   precedence over `.env` values. Consumers who relied on the SDK's import-time
   side effect to populate `process.env` for their own code must call
   `dotenv.config()` themselves.
+- **Response body cap** (Tier 2 fix, maintainer-approved): the client no longer
+  reads a response body of more than 250 MB. The limit covers JSON, CSV and error
+  bodies, counts the bytes after decompression, and does not trust
+  `Content-Length`. It limits the bytes read; parsing them can use more memory. A
+  larger body now rejects with `ParseError` and is not retried; before, it was
+  read whole. If you need larger responses, pass `maxResponseBytes` or set
+  `MARKETDATA_MAX_RESPONSE_BYTES`.
 
 Tier 1 fixes under the [Security Fix Policy](SECURITY.md#security-fix-policy),
 API- and behavior-compatible for legitimate consumers:

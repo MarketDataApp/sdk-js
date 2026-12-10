@@ -16,7 +16,7 @@ The SDK supports three ways to configure universal parameters, with a clear prio
 2. **Client Constructor Arguments** (medium priority)
    - Set via the `MarketDataConfig` object passed to `new MarketDataClient({ ... })`.
    - Applied to all API calls made with that client instance unless overridden.
-   - Only applies to config-level settings (`token`, `baseUrl`, `apiVersion`, retry options).
+   - Only applies to config-level settings (`token`, `baseUrl`, `apiVersion`, `maxResponseBytes`, retry options).
 
 3. **Direct Method Parameters** (highest priority)
    - Passed directly as parameters to resource methods.
@@ -295,6 +295,7 @@ For more details, see the [API Data Mode documentation](https://www.marketdata.a
 | `MARKETDATA_USE_HUMAN_READABLE` | Use human-readable field names by default | `false`                      |
 | `MARKETDATA_ADD_HEADERS`        | Include headers in CSV output             | `true`                       |
 | `MARKETDATA_MODE`               | Default data mode                         | _(API default)_              |
+| `MARKETDATA_MAX_RESPONSE_BYTES` | Largest response body to read, in bytes   | `250000000`                  |
 | `MARKETDATA_MAX_RETRIES`        | Maximum retry attempts                    | `3`                          |
 | `MARKETDATA_RETRY_INITIAL_WAIT` | Initial retry wait (seconds)              | `0.5`                        |
 | `MARKETDATA_RETRY_MAX_WAIT`     | Maximum retry wait (seconds)              | `10`                         |
