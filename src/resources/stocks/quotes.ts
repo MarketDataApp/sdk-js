@@ -13,6 +13,17 @@ import type { MarketDataParams, TypedPromise } from "@/types";
 import { normalizeArgs } from "@/utils";
 import type { StocksResource } from "./index";
 
+/**
+ * Fetches quotes for one or more stock symbols in one request.
+ *
+ * @param symbols - One symbol, an array or a comma-separated list, or an
+ *   object form carrying `symbols`.
+ * @param params - Endpoint parameters (`52week`, `extended`, ...) and universal
+ *   parameters.
+ * @returns A `MarketDataPromise` of the decoded quotes or a CSV Blob, with
+ *   `no_data` true when there is no data. It rejects with `ValidationError`
+ *   for invalid input, or with the error class of a failed request.
+ */
 export function quotes<
 	P extends Omit<StocksQuotesParams, "symbols"> & MarketDataParams,
 >(
@@ -47,7 +58,7 @@ export function quotes(
 	this.logger.debug("Fetching stock quotes...");
 
 	return this._fetch(
-		Endpoints.STOCKS_BULK_QUOTES,
+		Endpoints.STOCKS_QUOTES,
 		{ ...queryParams, symbols } as MarketDataParams,
 		{
 			inputSchema: StocksQuotesParamsSchema,
