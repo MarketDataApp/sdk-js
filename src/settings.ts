@@ -46,6 +46,25 @@ export const MarketDataSettingsSchema = z.object({
 
 export type MarketDataSettings = z.infer<typeof MarketDataSettingsSchema>;
 
+/** The hosts a base URL may name without `https:`. */
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Tells whether a base URL is neither `https:` nor on the local machine.
+ *
+ * @param baseUrl - The API base URL.
+ * @returns False for an `https:` URL or a loopback host; true for any other
+ *   URL, including one that cannot be parsed.
+ */
+export function isInsecureBaseUrl(baseUrl: string): boolean {
+	try {
+		const { protocol, hostname } = new URL(baseUrl);
+		return protocol !== "https:" && !LOOPBACK_HOSTS.has(hostname);
+	} catch {
+		return true;
+	}
+}
+
 export const loadSettings = (
 	overrides: Partial<MarketDataSettings> = {},
 ): MarketDataSettings => {

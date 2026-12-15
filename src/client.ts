@@ -36,7 +36,11 @@ import { MarketsResource } from "@/resources/markets/index";
 import { OptionsResource } from "@/resources/options/index";
 import { StocksResource } from "@/resources/stocks/index";
 import { UtilitiesResource } from "@/resources/utilities/index";
-import { loadSettings, type MarketDataSettings } from "@/settings";
+import {
+	isInsecureBaseUrl,
+	loadSettings,
+	type MarketDataSettings,
+} from "@/settings";
 import type {
 	IMarketDataClient,
 	MarketDataConfig,
@@ -123,6 +127,12 @@ export class MarketDataClient implements IMarketDataClient {
 		return this.settings.marketdataToken;
 	}
 
+	/**
+	 * Builds the client and starts the startup validation.
+	 *
+	 * @param config - The client configuration; the environment fills the rest.
+	 * @throws An error when a setting is not valid.
+	 */
 	constructor(config: MarketDataConfig = {}) {
 		this.settings = loadSettings({
 			marketdataToken: config.token,
@@ -149,6 +159,11 @@ export class MarketDataClient implements IMarketDataClient {
 		this.logger.debug(`Token: ${tokenLog}`);
 		this.logger.info(`Base URL: ${this.baseUrl}`);
 		this.logger.info(`API Version: ${this.apiVersion}`);
+		if (isInsecureBaseUrl(this.baseUrl)) {
+			this.logger.warn(
+				"Base URL does not use https. Without https, the API token and the request data can be read on the network. Use an https:// base URL.",
+			);
+		}
 
 		this.headers = {
 			Accept: "application/json",
