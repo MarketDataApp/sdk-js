@@ -76,7 +76,7 @@ Fetches historical candles for a single symbol.
 
 ### Notes
 
-- For intraday resolutions (minute- or hour-based), date ranges longer than 365 days are split into yearly chunks and fetched concurrently. The individual responses are merged back into a single chronologically ordered result.
+- For intraday resolutions (minute- or hour-based), date ranges longer than 365 days are split into chunks of 365 days and fetched concurrently. The API includes both the `from` and the `to` day, so each chunk starts the day after the previous one ends: every day is requested once. The individual responses are merged back into a single chronologically ordered result.
 - Up to 50 chunks can be in flight simultaneously (sliding window, not batching).
 
 ### Daily Candles
@@ -157,7 +157,7 @@ const filename = await csv.save("aapl_daily.csv");
 console.log(`CSV saved to: ${filename}`);
 ```
 
-An intraday range split into yearly chunks also resolves to one CSV Blob: the header row once, then the rows of each chunk in order. A chunk with no data (a `404` or the API's no-data answer) adds no rows, and when no chunk has data the Blob is empty and `no_data` is `true`, so `save()` writes an empty file. A chunk that fails with another error rejects the whole call with that error.
+An intraday range split into yearly chunks also resolves to one CSV Blob: the header row once, then the rows of each chunk in order, with no row repeated between chunks. A chunk with no data (a `404` or the API's no-data answer) adds no rows, and when no chunk has data the Blob is empty and `no_data` is `true`, so `save()` writes an empty file. A chunk that fails with another error rejects the whole call with that error.
 
 ```typescript
 import { MarketDataClient, OutputFormat } from "@marketdata/sdk";

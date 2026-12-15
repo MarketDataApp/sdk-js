@@ -1,14 +1,18 @@
+import { once } from "node:events";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { inspect } from "node:util";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { MarketDataClient } from "@/client";
 import { OutputFormat } from "@/enums";
-import { BadRequestError, ValidationError } from "@/error";
+import { BadRequestError, NetworkError, ValidationError } from "@/error";
 import { saveBlobToFile } from "@/fileUtils";
 import type { Logger, LogLevel } from "@/logger";
 import { encodePathSegment, transformHumanKeys } from "@/utils";
-import { fetchMock } from "./setup";
+import { fetchMock, realFetch } from "./setup";
 import { createMockResponse } from "./test-utils";
 
 class CapturingLogger implements Logger {
@@ -170,6 +174,69 @@ describe("security hardening", () => {
 			expect(joined).not.toContain(token);
 			expect(joined).toContain(`${"*".repeat(token.length - 4)}1234`);
 		});
+	});
+
+	describe("token that a header cannot carry", () => {
+		const usesRealHeaderCheck = async (_url: string, init?: RequestInit) => {
+			new Headers(init?.headers);
+			return createMockResponse({ json: {} });
+		};
+
+		it.each([
+			["a line feed", "FAKEaaa\nbbbFAKE"],
+			["a leading line feed", "\nFAKEaaabbbFAKE"],
+			["a carriage return", "FAKEaaa\rbbbFAKE"],
+			["a null character", "FAKEaaa\0bbbFAKE"],
+			["a character above 255", "FAKEaaa\u2014bbbFAKE"],
+		])(
+			"keeps a token with %s out of the error and the logs",
+			async (_name, token) => {
+				const logger = new CapturingLogger();
+				fetchMock.mockImplementation(usesRealHeaderCheck);
+				const client = new MarketDataClient({ token, logger, debug: true });
+				await client.ready;
+
+				const error = await client.stocks
+					.earnings("AAPL")
+					.then(() => null)
+					.catch((e: unknown) => e);
+
+				expect(error).toBeInstanceOf(NetworkError);
+				const { message, support_info } = error as NetworkError;
+				expect(logger.messages.join()).toContain(
+					"Startup /user/ validation failed",
+				);
+				for (const text of [inspect(error), support_info, ...logger.messages]) {
+					expect(text).not.toContain(token);
+					expect(text).not.toContain("FAKEaaa");
+					expect(text).not.toContain("bbbFAKE");
+				}
+				expect(message).toBe(
+					"A request header has a character that HTTP does not allow; check the API token for line breaks",
+				);
+				expect(fetchMock).not.toHaveBeenCalled();
+			},
+		);
+
+		it.each(["FAKEaaabbbFAKE", "FAKEaaabbbFAKE\n"])(
+			"sends the token %j without a trailing line break",
+			async (token) => {
+				const received: (string | undefined)[] = [];
+				const server = createServer((request, response) => {
+					received.push(request.headers.authorization);
+					response.setHeader("Content-Type", "application/json").end("{}");
+				}).listen(0, "127.0.0.1");
+				onTestFinished(() => void server.close());
+				await once(server, "listening");
+				const { port } = server.address() as AddressInfo;
+				fetchMock.mockImplementation(realFetch);
+
+				const baseUrl = `http://127.0.0.1:${port}`;
+				await new MarketDataClient({ token, baseUrl }).ready;
+
+				expect(received).toEqual(["Bearer FAKEaaabbbFAKE"]);
+			},
+		);
 	});
 
 	describe("error body bounding", () => {

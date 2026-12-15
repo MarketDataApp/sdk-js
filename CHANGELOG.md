@@ -15,12 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `OptionsQuotesParams.model`: the API's new optional `model` parameter, accepting `"bsm"`, `"bjs"`, `"crr"`, or `"baw"` for the pricing model on `options.quotes()` (API release 3.0.0).
 - `OptionsPricingModel` — exported type alias for the four named pricing models on options endpoints.
 - `OptionsPricingModelSchema` — exported Zod schema backing `OptionsPricingModel`.
+- `ForbiddenError.authorizedIp`: the IP the account is bound to, read from the `X-API-Authorized-IP` header of a 403 IP block. It is `undefined` on any other 403. `ForbiddenError` takes it as a new optional last constructor parameter. The SDK does not write it to its logs.
 
 ### Fixed
 
 - `stocks.earnings("AAPL", { countback: 4 })` now returns the four latest reports up to today. With no `from`, `to` or `date`, the SDK now sends `to` as today's date in US/Eastern. Before, it sent `countback` alone, and the API counted back from the end of its default window (today to three years ahead), so the call returned only upcoming reports. A `from`, `to` or `date` that the caller gives is sent unchanged.
 - A CSV request now ends as the same request in JSON does. The API's CSV no-data answer on a `200` (the placeholder `0\r\n""\r\n`, or `""\r\n` with headers off, or a `no_data` table) resolves to an empty Blob with `no_data` true, and `save()` writes an empty file; before, the placeholder came back, and was saved, as the data. A CSV error table (`s,errmsg` with `error`) on a `2xx` now raises `BadRequestError` with the API's message instead of coming back as data, and on an error status the error keeps its class but its message is now the API's `errmsg` instead of the raw table. A `404` still resolves as no data, as in JSON. A leading UTF-8 byte order mark is removed from every CSV body.
 - `options.quotes()` for several symbols and `stocks.candles()` split into ranges now return CSV when CSV is requested: one Blob with the header row once, then the rows of each part, and `isCsv()` true. A part with no data (a `404` or the placeholder) adds no rows, a part that fails with an error status raises its error, and a call where no part has data resolves to an empty Blob with `no_data` true. Before, `options.quotes()` failed with `ValidationError` on any CSV part, and `stocks.candles()` resolved to `[]` and lost the rows.
+- `stocks.candles()` split into ranges (an intraday request over more than 365 days) no longer returns the candles of the day between two ranges twice, in JSON or in CSV. The API includes the `to` day, and each range started on the day the previous one ended; now each range starts the day after. Every day from `from` to `to` is still requested.
 
 ### Security
 
@@ -56,6 +58,10 @@ API- and behavior-compatible for legitimate consumers:
 - **Credential redaction**: the startup debug log now fully masks tokens shorter
   than 8 characters instead of revealing the last 4 (which could be the entire
   token).
+- **Token out of errors and logs**: a token that a header cannot carry, such as one
+  with a line break inside it, no longer appears in the `NetworkError` of a request
+  or in the startup warning. The request fails with `NetworkError` as before, and
+  its message now says to check the token. Other tokens are sent as before.
 - **Bounded error messages**: response bodies copied into thrown error messages
   are capped at 512 characters, so a hostile or malformed API response cannot
   balloon errors and log output.
