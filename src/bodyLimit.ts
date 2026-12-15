@@ -14,7 +14,8 @@ export type ResponseBody = Pick<Response, "blob" | "json" | "text">;
  * @param context - The request context of the error.
  * @returns The body. A read that passes the limit stops the download and
  *   rejects with `ParseError`.
- * @throws ParseError When `Content-Length` is already over the limit.
+ * @throws ParseError When the body is not compressed and its `Content-Length`
+ *   is already over the limit.
  */
 export function limitBody(
 	response: Response,
@@ -28,7 +29,9 @@ export function limitBody(
 		);
 	const { body } = response;
 
-	if (Number(response.headers.get("content-length")) > maxBytes) {
+	// A compressed body's Content-Length counts the encoded bytes, not the decoded ones.
+	const encoded = response.headers.has("content-encoding");
+	if (!encoded && Number(response.headers.get("content-length")) > maxBytes) {
 		body?.cancel?.().catch(() => {});
 		throw tooLarge();
 	}

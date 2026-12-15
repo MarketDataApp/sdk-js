@@ -655,7 +655,8 @@ export class MarketDataClient implements IMarketDataClient {
 	 *
 	 * @param response - The HTTP response, with its body not read yet.
 	 * @returns The body to read.
-	 * @throws ParseError When `Content-Length` is already over the limit.
+	 * @throws ParseError When the body is not compressed and its `Content-Length`
+	 *   is already over the limit.
 	 */
 	private _limitedBody(response: Response): ResponseBody {
 		return limitBody(

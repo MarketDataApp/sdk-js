@@ -180,6 +180,42 @@ describe("response body cap", () => {
 		expect(error.message).toContain("maxResponseBytes");
 	});
 
+	it.each(["gzip", "br", "deflate", "gzip, br"])(
+		"reads a %s body whose Content-Length is over the cap but whose decoded size is not",
+		async (encoding) => {
+			const bytes = new Uint8Array(LIMIT).fill(0x61);
+			mockChunks([bytes], {
+				headers: {
+					...CSV_HEADERS,
+					"content-encoding": encoding,
+					"content-length": String(LIMIT + 500),
+				},
+			});
+
+			const blob = (await limitedClient().stocks.prices("AAPL", {
+				format: "csv",
+			})) as unknown as Blob;
+
+			expect(blob.size).toBe(LIMIT);
+		},
+	);
+
+	it("stops a compressed body whose decoded size is over the cap", async () => {
+		const trace = mockLargeBody({
+			headers: {
+				...JSON_HEADERS,
+				"content-encoding": "gzip",
+				"content-length": "10",
+			},
+		});
+
+		const error = await failure(limitedClient().stocks.prices("AAPL"));
+
+		expect(error).toBeInstanceOf(ParseError);
+		expect(trace.cancelled).toBe(true);
+		expect(trace.chunks).toBeLessThan(TOTAL_CHUNKS / 10);
+	});
+
 	it("rejects a Content-Length over the cap when there is no stream", async () => {
 		fetchMock.mockImplementation(async () =>
 			createMockResponse({
