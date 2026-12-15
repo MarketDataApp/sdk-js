@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `StocksCandlesParams.premarket`: the API's new optional session-selection parameter for `stocks.candles()` (API release 5.0.0).
+- `StocksCandlesParams.regular`: the API's new optional session-selection parameter for `stocks.candles()` (API release 5.0.0).
+- `StocksCandlesParams.postmarket`: the API's new optional session-selection parameter for `stocks.candles()` (API release 5.0.0).
+- `StocksCandlesParams.overnight`: the API's new optional session-selection parameter for `stocks.candles()` (API release 5.0.0).
 - `OptionsChainParams.dte` also accepts a `string`, in the forms the API documents (API release 2.0.0). A `number` works as before.
 - `OptionsChainParams.model`: the API's new optional `model` parameter, accepting `"bsm"`, `"bjs"`, `"crr"`, or `"baw"` for the pricing model on `options.chain()` (API release 3.0.0).
 - `OptionsQuotesParams.model`: the API's new optional `model` parameter, accepting `"bsm"`, `"bjs"`, `"crr"`, or `"baw"` for the pricing model on `options.quotes()` (API release 3.0.0).
