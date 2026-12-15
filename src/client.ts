@@ -63,6 +63,23 @@ function truncateErrorBody(body: unknown): string {
 	return `${text.slice(0, MAX_ERROR_BODY_CHARS)}… [truncated ${text.length - MAX_ERROR_BODY_CHARS} chars]`;
 }
 
+/**
+ * Checks that `fetch` accepts the headers, because it quotes a refused value,
+ * such as the API token, in its own error.
+ *
+ * @param headers - The request headers.
+ * @throws NetworkError When a header cannot be sent; the message has no value.
+ */
+function assertSendableHeaders(headers: Record<string, string>): void {
+	try {
+		new Headers(headers);
+	} catch {
+		throw new NetworkError(
+			"A request header has a character that HTTP does not allow; check the API token for line breaks",
+		);
+	}
+}
+
 /** A path segment that URL parsing treats as `.` or `..`, literal or percent-encoded. */
 const DOT_SEGMENT = /^(?:\.|%2e){1,2}$/i;
 
@@ -357,7 +374,7 @@ export class MarketDataClient implements IMarketDataClient {
 		const context = this._errorContext(response);
 
 		const error = this._buildHttpError(
-			response.status,
+			response,
 			truncateErrorBody(errmsg),
 			context,
 		);
@@ -385,16 +402,30 @@ export class MarketDataClient implements IMarketDataClient {
 		};
 	}
 
+	/**
+	 * Builds the SDK error for a response's status.
+	 *
+	 * @param response - The HTTP response.
+	 * @param errmsg - The API's error message.
+	 * @param context - The request context.
+	 * @returns The `MarketDataClientError` subclass of the status.
+	 */
 	private _buildHttpError(
-		status: number,
+		response: Response,
 		errmsg: string,
 		context: ErrorContext,
 	): MarketDataClientError {
+		const { status } = response;
 		const prefix = `Request failed (${status}): ${errmsg}`;
 		if (status === 400) return new BadRequestError(prefix, context);
 		if (status === 401) return new AuthenticationError(prefix, context);
 		if (status === 402) return new PaymentRequiredError(prefix, context);
-		if (status === 403) return new ForbiddenError(prefix, context);
+		if (status === 403)
+			return new ForbiddenError(
+				prefix,
+				context,
+				response.headers.get("x-api-authorized-ip") || undefined,
+			);
 		if (status === 404) return new NotFoundError(prefix, context);
 		if (status === 413) return new BadRequestError(prefix, context);
 		if (status === 429)
@@ -475,6 +506,7 @@ export class MarketDataClient implements IMarketDataClient {
 				? AbortSignal.any([options.signal, timeoutSignal])
 				: timeoutSignal;
 
+			assertSendableHeaders(headers);
 			const response = await fetch(url.toString(), {
 				headers,
 				method: "GET",

@@ -217,6 +217,7 @@ All SDK errors extend `MarketDataClientError`:
 
 - `ValidationError` — request parameters failed Zod validation, or the server response failed schema validation.
 - `RateLimitError` — pre-flight credit check or 429 from the server.
+- `ForbiddenError` — 403 from the server. On an IP block, `error.authorizedIp` is the IP your account is bound to.
 - `RequestError` — transport / HTTP failure (e.g. 5xx after retries exhausted).
 
 ### Chainable `.save()` / `.blob()`

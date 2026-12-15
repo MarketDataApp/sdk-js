@@ -25,7 +25,7 @@ import {
 	getDataRecords,
 	MarketDataPromise,
 	normalizeArgs,
-	splitDatesByTimeframe,
+	splitIntoInclusiveDateRanges,
 } from "@/utils";
 import type { StocksResource } from "./index";
 
@@ -33,8 +33,8 @@ import type { StocksResource } from "./index";
  * Fetches the candles of one stock symbol.
  *
  * An intraday request over more than 365 days is split into ranges of 365
- * days, fetched concurrently and merged. In CSV, the merged Blob has the
- * header row once; a range with no data adds no rows.
+ * days that share no day, fetched concurrently and merged. In CSV, the merged
+ * Blob has the header row once; a range with no data adds no rows.
  *
  * @param symbol - The stock symbol, or an object form carrying `symbol`.
  * @param params - `resolution`, `from`, `to`, `countback` and the other
@@ -95,7 +95,7 @@ export function candles(
 
 	const ranges: [Date | undefined, Date | undefined][] =
 		fromDate && isIntraday(validated.resolution as string)
-			? splitDatesByTimeframe(fromDate, toDate, 365)
+			? splitIntoInclusiveDateRanges(fromDate, toDate, 365)
 			: [[fromDate, toDate]];
 
 	this.logger.debug("Fetching stock candles...");

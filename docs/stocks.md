@@ -153,7 +153,7 @@ candles<P extends StocksCandlesParams & MarketDataParams>(
 #### Date Range Splitting
 
 When both `from` and `to` are provided:
-- **For intraday resolutions** (minutely, hourly): The date range is automatically split into year-long chunks
+- **For intraday resolutions** (minutely, hourly): A date range over 365 days is automatically split into year-long chunks. Each chunk starts the day after the previous one ends, so every day is requested once
 - **Concurrent fetching**: Up to 50 concurrent requests are made using `p-limit`
 - **Automatic merging**: Responses are merged into a single structure
 - **For non-intraday resolutions** (daily, weekly, monthly, yearly): Single request, no splitting
