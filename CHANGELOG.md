@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `OptionsPricingModelSchema` — exported Zod schema backing `OptionsPricingModel`.
 - `ForbiddenError.authorizedIp`: the IP the account is bound to, read from the `X-API-Authorized-IP` header of a 403 IP block. It is `undefined` on any other 403. `ForbiddenError` takes it as a new optional last constructor parameter. The SDK does not write it to its logs.
 
+### Changed
+
+- `stocks.quotes()` now requests `stocks/quotes/` instead of the deprecated `stocks/bulkquotes/`, and checks the status of that service before a retry. The method, its parameters and its output are unchanged.
+
 ### Fixed
 
 - `stocks.earnings("AAPL", { countback: 4 })` now returns the four latest reports up to today. With no `from`, `to` or `date`, the SDK now sends `to` as today's date in US/Eastern. Before, it sent `countback` alone, and the API counted back from the end of its default window (today to three years ahead), so the call returned only upcoming reports. A `from`, `to` or `date` that the caller gives is sent unchanged.
