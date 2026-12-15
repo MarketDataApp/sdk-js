@@ -30,7 +30,10 @@ export function limitBody(
 	const { body } = response;
 
 	// A compressed body's Content-Length counts the encoded bytes, not the decoded ones.
-	const encoded = response.headers.has("content-encoding");
+	const encoded = (response.headers.get("content-encoding") ?? "")
+		.split(",")
+		.map((coding) => coding.trim().toLowerCase())
+		.some((coding) => coding !== "" && coding !== "identity");
 	if (!encoded && Number(response.headers.get("content-length")) > maxBytes) {
 		body?.cancel?.().catch(() => {});
 		throw tooLarge();

@@ -230,6 +230,41 @@ describe("response body cap", () => {
 		expect(error.message).toContain("maxResponseBytes");
 	});
 
+	it.each(["identity", " Identity ", "identity, identity", ""])(
+		"rejects Content-Length over the cap with Content-Encoding %j and no stream",
+		async (encoding) => {
+			fetchMock.mockImplementation(async () =>
+				createMockResponse({
+					json: {},
+					headers: {
+						"content-encoding": encoding,
+						"content-length": String(LIMIT + 1),
+					},
+				}),
+			);
+
+			const error = await failure(limitedClient().stocks.prices("AAPL"));
+
+			expect(error).toBeInstanceOf(ParseError);
+			expect(error.message).toContain("maxResponseBytes");
+		},
+	);
+
+	it("does not read an identity-encoded body with a Content-Length over the cap", async () => {
+		const trace = mockLargeBody({
+			headers: {
+				...JSON_HEADERS,
+				"content-encoding": "identity",
+				"content-length": String(LIMIT + 1),
+			},
+		});
+
+		const error = await failure(limitedClient().stocks.prices("AAPL"));
+
+		expect(error).toBeInstanceOf(ParseError);
+		expect(trace.chunks).toBeLessThanOrEqual(1);
+	});
+
 	it("fails a call for several symbols when a part is over the cap", async () => {
 		mockLargeBody({ headers: CSV_HEADERS });
 
