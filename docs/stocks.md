@@ -142,8 +142,8 @@ candles<P extends StocksCandlesParams & MarketDataParams>(
     - Weekly: `'W'`, `'weekly'`
     - Monthly: `'M'`, `'monthly'`
     - Yearly: `'Y'`, `'yearly'`
-  - `from`: `Date | string` (optional) - Start date for the candles
-  - `to`: `Date | string` (optional) - End date for the candles
+  - `from`: `Date | string` (optional) - Start date for the candles: a `Date`, or a string with an ISO date, Unix seconds, a spreadsheet date or a relative date such as `yesterday`
+  - `to`: `Date | string` (optional) - End date for the candles, included in the result, in the same forms. Default: today, unless `from` is a relative date
   - `countback`: `number` (optional) - Number of candles to fetch (alternative to date range)
   - `extended`: `boolean` (optional) - Include extended hours data
   - `adjustsplits`: `boolean` (optional) - Adjust for stock splits
@@ -153,7 +153,7 @@ candles<P extends StocksCandlesParams & MarketDataParams>(
 #### Date Range Splitting
 
 When both `from` and `to` are provided:
-- **For intraday resolutions** (minutely, hourly): A date range over 365 days is automatically split into year-long chunks. Each chunk starts the day after the previous one ends, so every day is requested once
+- **For intraday resolutions** (minutely, hourly): A date range over 365 days is automatically split into year-long chunks. Each chunk starts the day after the previous one ends, so every day is requested once. A relative `from` or `to` is sent in one request, without splitting
 - **Concurrent fetching**: Up to 50 concurrent requests are made using `p-limit`
 - **Automatic merging**: Responses are merged into a single structure
 - **For non-intraday resolutions** (daily, weekly, monthly, yearly): Single request, no splitting
