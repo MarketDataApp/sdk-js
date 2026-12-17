@@ -93,6 +93,7 @@ export function quotes(
 		params.human ||
 		params.useHumanReadable ||
 		this.client.settings.marketdataUseHumanReadable;
+	const hasColumns = this._hasColumns(params as MarketDataParams);
 
 	const symbols = Array.isArray(params.symbols)
 		? params.symbols
@@ -145,6 +146,9 @@ export function quotes(
 				return okAsync([] as unknown as ReturnType<typeof getDataRecords>);
 			}
 			const finalData = useHuman ? transformHumanKeys(data) : data;
+			if (hasColumns) {
+				return okAsync(getDataRecords(finalData, ["s"]));
+			}
 			const schema = useHuman ? OptionsQuotesHumanSchema : OptionsQuotesSchema;
 			const result = schema.safeParse(finalData);
 

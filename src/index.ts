@@ -13,6 +13,8 @@ export * from "@/resources/stocks/outputs";
 export * from "@/resources/stocks/types";
 export * from "@/resources/utilities/outputs";
 export type {
+	ColumnsResult,
+	ColumnsRow,
 	MarketDataConfig,
 	TypedPromise,
 	UserRateLimits,

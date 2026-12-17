@@ -116,11 +116,9 @@ export function candles(
 		this.client.settings.marketdataUseHumanReadable;
 	const isHuman = useHuman === true || useHuman === "true" || useHuman === "1";
 
-	const schema = this._getSchema(
-		validated,
-		StockCandleSchema,
-		StockCandleHumanSchema,
-	);
+	const schema = this._hasColumns(validated as MarketDataParams)
+		? undefined
+		: this._getSchema(validated, StockCandleSchema, StockCandleHumanSchema);
 
 	const requestRange = ([start, end]: CandleRange) => {
 		const rangeParams = { ...validated, from: start, to: end };

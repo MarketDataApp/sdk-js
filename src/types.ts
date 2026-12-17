@@ -30,12 +30,28 @@ export interface IMarketDataClient {
 
 export type MarketDataResult<T> = ResultAsync<T, MarketDataClientError>;
 
+/**
+ * Shape of one row when `columns` is set on an internal-format request: the
+ * API returns only the requested columns, so every column the endpoint can
+ * return is optional.
+ */
+export type ColumnsRow<T> = Partial<T>;
+
+/** Row list returned for a call that sets `columns`. */
+export type ColumnsResult<T> = T extends readonly (infer R)[]
+	? ColumnsRow<R>[]
+	: ColumnsRow<T>;
+
 export type TypedPromise<T, H, P> = MarketDataPromise<
 	P extends { outputFormat: "csv" }
 		? Blob
-		: P extends { useHumanReadable: true } | { human: true }
-			? H
-			: T
+		: P extends { columns: readonly string[] }
+			? P extends { useHumanReadable: true } | { human: true }
+				? ColumnsResult<H>
+				: ColumnsResult<T>
+			: P extends { useHumanReadable: true } | { human: true }
+				? H
+				: T
 >;
 
 export interface UserRateLimits {

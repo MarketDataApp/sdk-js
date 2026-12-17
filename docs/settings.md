@@ -190,6 +190,8 @@ const client = new MarketDataClient();
 const quotes = await client.stocks.quotes("AAPL", { columns: ["ask", "bid"] });
 ```
 
+When `columns` is set, the response holds only those columns. In the internal format, each returned row has only the requested fields, and the SDK types the row as `ColumnsRow<Row>` (a `Partial` of the endpoint row).
+
 For more details, see the [API Columns documentation](https://www.marketdata.app/docs/api/universal-parameters/columns).
 
 ### Headers

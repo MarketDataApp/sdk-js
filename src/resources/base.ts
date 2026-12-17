@@ -84,12 +84,15 @@ export abstract class BaseResource {
 		}
 
 		const isHuman = this._isHumanFormat(validated as MarketDataParams);
+		const hasColumns = this._hasColumns(validated as MarketDataParams);
 
-		const schema = this._getSchema(
-			validated as MarketDataParams,
-			options.regularSchema,
-			options.humanSchema,
-		);
+		const schema = hasColumns
+			? undefined
+			: this._getSchema(
+					validated as MarketDataParams,
+					options.regularSchema,
+					options.humanSchema,
+				);
 
 		let noData = false;
 		const result = this._makeRequest<Record<string, unknown>>(
@@ -108,14 +111,19 @@ export abstract class BaseResource {
 			let data = response;
 			if (isHuman) {
 				const transformed = transformHumanKeys(data as Record<string, unknown>);
-				const parseResult = options.humanSchema.safeParse(transformed);
-				if (!parseResult.success) {
-					return errAsync(
-						new ValidationError(JSON.stringify(parseResult.error.issues)),
-					);
+				if (hasColumns) {
+					// biome-ignore lint/suspicious/noExplicitAny: Columnar responses only carry the requested columns
+					data = transformed as any;
+				} else {
+					const parseResult = options.humanSchema.safeParse(transformed);
+					if (!parseResult.success) {
+						return errAsync(
+							new ValidationError(JSON.stringify(parseResult.error.issues)),
+						);
+					}
+					// biome-ignore lint/suspicious/noExplicitAny: Parsed data needs to be cast to any for further processing
+					data = parseResult.data as any;
 				}
-				// biome-ignore lint/suspicious/noExplicitAny: Parsed data needs to be cast to any for further processing
-				data = parseResult.data as any;
 			}
 			return okAsync(
 				getDataRecords(
@@ -131,6 +139,15 @@ export abstract class BaseResource {
 			format,
 			isNoData: () => noData,
 		}) as TypedPromise<UnpackedObject<T>[], UnpackedObject<H>[], P>;
+	}
+
+	/**
+	 * True when the call asks for only a subset of columns (`columns` is a
+	 * non-empty array). The API then returns only those columns.
+	 */
+	protected _hasColumns(params: MarketDataParams): boolean {
+		const columns = params.columns;
+		return Array.isArray(columns) && columns.length > 0;
 	}
 
 	protected _getSchema<T, H>(
