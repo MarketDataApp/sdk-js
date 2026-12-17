@@ -147,6 +147,10 @@ candles<P extends StocksCandlesParams & MarketDataParams>(
   - `countback`: `number` (optional) - Number of candles to fetch (alternative to date range)
   - `extended`: `boolean` (optional) - Include extended hours data
   - `adjustsplits`: `boolean` (optional) - Adjust for stock splits
+  - `premarket`: `boolean` (optional, default: `false`) - Include the pre-market session (04:00–09:30 ET) in intraday candles. Intraday resolutions only; combining with `extended: true` returns `BadRequestError`
+  - `regular`: `boolean` (optional, default: `true`) - Include the regular session (09:30–16:00 ET, or to the early close) in intraday candles. Set to `false` to return only the other sessions selected. Intraday resolutions only; combining with `extended: true` returns `BadRequestError`
+  - `postmarket`: `boolean` (optional, default: `false`) - Include the post-market session (16:00–20:00 ET, or from the early close to 17:00 ET) in intraday candles. Intraday resolutions only; combining with `extended: true` returns `BadRequestError`
+  - `overnight`: `boolean` (optional, default: `false`) - Include the overnight session (21:00–04:00 ET) in intraday candles. Intraday resolutions only; combining with `extended: true` returns `BadRequestError`. When selected (`overnight: true` or `extended: true`), a trading date's candles start at 21:00 ET the calendar day before (Sunday for Monday), and a date-only `from`, `to` or `date` selects trading dates accordingly
   - `format`: `'internal' | 'json'` (optional, default: `'internal'`)
   - `human`: `boolean` (optional, default: `false`)
 
@@ -235,6 +239,19 @@ const candles = await client.stocks.candles('AAPL', {
   to: new Date('2023-12-31'),
   extended: true,
   adjustsplits: true
+});
+```
+
+**Get only the overnight and pre-market sessions:**
+
+```typescript
+const candles = await client.stocks.candles('AAPL', {
+  resolution: '1H',
+  from: new Date('2023-01-01'),
+  to: new Date('2023-01-31'),
+  overnight: true,
+  premarket: true,
+  regular: false
 });
 ```
 
