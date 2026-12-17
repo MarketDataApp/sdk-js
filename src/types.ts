@@ -130,6 +130,12 @@ export interface MarketDataConfig {
 	baseUrl?: string;
 	debug?: boolean;
 	logger?: Logger;
+	/**
+	 * The largest response body to read, in bytes, counted after
+	 * decompression. A larger one fails with `ParseError`. Defaults to
+	 * 250,000,000 (250 MB).
+	 */
+	maxResponseBytes?: number;
 	maxRetries?: number;
 	retryFactor?: number;
 	retryInitialWait?: number;
