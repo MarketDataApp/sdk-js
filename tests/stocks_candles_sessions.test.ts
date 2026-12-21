@@ -7,7 +7,8 @@
  * both `true` and `false`, that omitting all four still works as before,
  * that an invalid type is rejected before anything is sent, and that a
  * combination the API refuses still reaches the API and rejects with the
- * API's own message.
+ * API's own message. What the live API answers for a selection is in
+ * tests/stocks_candles_sessions_live.test.ts.
  */
 import { describe, expect, it } from "vitest";
 import { MarketDataClient } from "@/client";

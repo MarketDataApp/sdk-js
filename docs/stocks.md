@@ -145,12 +145,12 @@ candles<P extends StocksCandlesParams & MarketDataParams>(
   - `from`: `Date | string` (optional) - Start date for the candles: a `Date`, or a string with an ISO date, Unix seconds, a spreadsheet date or a relative date such as `yesterday`
   - `to`: `Date | string` (optional) - End date for the candles, included in the result, in the same forms. Default: today, unless `from` is a relative date
   - `countback`: `number` (optional) - Number of candles to fetch (alternative to date range)
-  - `extended`: `boolean` (optional) - Include extended hours data
+  - `extended`: `boolean` (optional, default: `false`) - Include all four trading sessions in intraday candles: overnight, pre-market, regular and post-market. Since API 5.0.0 this includes the overnight session, so the candles of a trading date start at 21:00 ET on the calendar day before it (Sunday for Monday). Cannot be combined with `premarket`, `regular`, `postmarket` or `overnight`, even when their value is `false`: the API returns `BadRequestError`. For the previous behavior (pre-market, regular and post-market only), use `premarket: true, postmarket: true` instead. Daily, weekly, monthly and yearly candles never include extended hours
   - `adjustsplits`: `boolean` (optional) - Adjust for stock splits
   - `premarket`: `boolean` (optional, default: `false`) - Include the pre-market session (04:00–09:30 ET) in intraday candles. Intraday resolutions only; combining with `extended: true` returns `BadRequestError`
-  - `regular`: `boolean` (optional, default: `true`) - Include the regular session (09:30–16:00 ET, or to the early close) in intraday candles. Set to `false` to return only the other sessions selected. Intraday resolutions only; combining with `extended: true` returns `BadRequestError`
+  - `regular`: `boolean` (optional, default: `true`) - Include the regular session (09:30–16:00 ET, or to the early close) in intraday candles. Set to `false` to return only the other sessions selected; `regular: false` with no other session selected returns `BadRequestError` ("No session selected"). Intraday resolutions only; combining with `extended: true` returns `BadRequestError`
   - `postmarket`: `boolean` (optional, default: `false`) - Include the post-market session (16:00–20:00 ET, or from the early close to 17:00 ET) in intraday candles. Intraday resolutions only; combining with `extended: true` returns `BadRequestError`
-  - `overnight`: `boolean` (optional, default: `false`) - Include the overnight session (21:00–04:00 ET) in intraday candles. Intraday resolutions only; combining with `extended: true` returns `BadRequestError`. When selected (`overnight: true` or `extended: true`), a trading date's candles start at 21:00 ET the calendar day before (Sunday for Monday), and a date-only `from`, `to` or `date` selects trading dates accordingly
+  - `overnight`: `boolean` (optional, default: `false`) - Include the overnight session (21:00–04:00 ET) in intraday candles. Intraday resolutions only; combining with `extended: true` returns `BadRequestError`. The session exists since Sunday 2026-12-06 at 21:00 ET; earlier dates have no overnight candles. The overnight session belongs to the trading date that follows it, so when it is selected (`overnight: true` or `extended: true`) the candles of a trading date start at 21:00 ET on the calendar day before it (Sunday for Monday). The SDK sends a `from` or `to` given as a `Date` or as an ISO string as its UTC calendar day, and the API reads that day as a trading date: `from: '2026-12-07'` includes the candles from Sunday 2026-12-06 at 21:00 ET. Unix seconds as a string are sent unchanged
   - `format`: `'internal' | 'json'` (optional, default: `'internal'`)
   - `human`: `boolean` (optional, default: `false`)
 
@@ -230,13 +230,16 @@ console.log(candles.Close);
 console.log(candles.Volume);
 ```
 
-**Get extended hours candles with split adjustment:**
+**Get candles of all four sessions with split adjustment:**
 
 ```typescript
+// Since API 5.0.0, extended: true includes the overnight session, so the
+// candles of each trading date start at 21:00 ET on the calendar day before.
+// Intraday resolutions only: daily and longer candles never include extended hours.
 const candles = await client.stocks.candles('AAPL', {
-  resolution: 'D',
-  from: new Date('2023-01-01'),
-  to: new Date('2023-12-31'),
+  resolution: '1H',
+  from: new Date('2026-12-07'),
+  to: new Date('2026-12-11'),
   extended: true,
   adjustsplits: true
 });
@@ -245,10 +248,12 @@ const candles = await client.stocks.candles('AAPL', {
 **Get only the overnight and pre-market sessions:**
 
 ```typescript
+// The overnight session exists since Sunday 2026-12-06 at 21:00 ET. The
+// candles of Monday 2026-12-07 start there.
 const candles = await client.stocks.candles('AAPL', {
   resolution: '1H',
-  from: new Date('2023-01-01'),
-  to: new Date('2023-01-31'),
+  from: new Date('2026-12-07'),
+  to: new Date('2026-12-07'),
   overnight: true,
   premarket: true,
   regular: false

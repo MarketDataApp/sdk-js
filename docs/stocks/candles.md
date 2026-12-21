@@ -63,22 +63,6 @@ Fetches historical candles for a single symbol.
 
   Adjust historical prices for splits.
 
-- `premarket` (boolean, optional, default `false`)
-
-  Include the pre-market session (04:00 to 09:30 ET) in intraday candles. Intraday resolutions only: daily, weekly, monthly and yearly resolutions return `BadRequestError`. Cannot be combined with `extended: true`, which also returns `BadRequestError`.
-
-- `regular` (boolean, optional, default `true`)
-
-  Include the regular session (09:30 to 16:00 ET, or to the early close) in intraday candles. Set `regular: false` to return only the other sessions selected. Intraday resolutions only; cannot be combined with `extended: true`, for the same reasons as `premarket`.
-
-- `postmarket` (boolean, optional, default `false`)
-
-  Include the post-market session (16:00 to 20:00 ET, or from the early close to 17:00 ET) in intraday candles. Intraday resolutions only; cannot be combined with `extended: true`, for the same reasons as `premarket`.
-
-- `overnight` (boolean, optional, default `false`)
-
-  Include the overnight session (21:00 to 04:00 ET) in intraday candles. Intraday resolutions only; cannot be combined with `extended: true`, for the same reasons as `premarket`. When the overnight session is selected (`overnight: true` or `extended: true`), the candles of a trading date start at 21:00 ET on the calendar day before it (Sunday for Monday), and a date-only `from`, `to` or `date` selects trading dates, so `from: "2026-12-07"` includes the Sunday 21:00 candles. A timestamp stays an instant.
-
 - [`outputFormat`](../settings.md#output-format) (optional): The format of the returned data. Alias: `format`.
 - [`dateFormat`](../settings.md#date-format) (optional): Date format for response timestamps. Alias: `dateformat`.
 - [`columns`](../settings.md#columns) (optional): Columns to include.
@@ -95,7 +79,6 @@ Fetches historical candles for a single symbol.
 - For intraday resolutions (minute- or hour-based), date ranges longer than 365 days are split into chunks of 365 days and fetched concurrently. The API includes both the `from` and the `to` day, so each chunk starts the day after the previous one ends: every day is requested once. The individual responses are merged back into a single chronologically ordered result. A relative `from` or `to` is sent to the API as given, in one request, and the API accepts at most one year per intraday request.
 - The API checks the dates. A `from` after `to`, or text that is not a date, rejects with `BadRequestError`.
 - Up to 50 chunks can be in flight simultaneously (sliding window, not batching).
-- `premarket`, `regular`, `postmarket` and `overnight` are not checked by the SDK; a non-intraday resolution or a combination with `extended: true` is sent to the API as given and rejects with `BadRequestError`.
 
 ### Daily Candles
 
@@ -135,24 +118,6 @@ try {
 } catch (error) {
   console.error(error);
 }
-```
-
-### Session Selection
-
-```typescript
-import { MarketDataClient } from "@marketdata/sdk";
-
-const client = new MarketDataClient();
-
-// Only the overnight and pre-market sessions, no regular session.
-const candles = await client.stocks.candles("AAPL", {
-  resolution: "1H",
-  from: new Date("2023-01-01"),
-  to: new Date("2023-01-31"),
-  overnight: true,
-  premarket: true,
-  regular: false,
-});
 ```
 
 ### Human Readable
