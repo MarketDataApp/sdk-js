@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `StocksCandlesParams.premarket`: the API's new optional session-selection parameter for `stocks.candles()` (API release 5.0.0).
+- `StocksCandlesParams.regular`: the API's new optional session-selection parameter for `stocks.candles()` (API release 5.0.0).
+- `StocksCandlesParams.postmarket`: the API's new optional session-selection parameter for `stocks.candles()` (API release 5.0.0).
+- `StocksCandlesParams.overnight`: the API's new optional session-selection parameter for `stocks.candles()` (API release 5.0.0).
 - `OptionsChainParams.dte` also accepts a `string`, in the forms the API documents (API release 2.0.0). A `number` works as before.
 - `OptionsChainParams.model`: the API's new optional `model` parameter, accepting `"bsm"`, `"bjs"`, `"crr"`, or `"baw"` for the pricing model on `options.chain()` (API release 3.0.0).
 - `OptionsQuotesParams.model`: the API's new optional `model` parameter, accepting `"bsm"`, `"bjs"`, `"crr"`, or `"baw"` for the pricing model on `options.quotes()` (API release 3.0.0).
@@ -18,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `stocks.candles()` with `extended: true` on an intraday resolution now returns the overnight session too, so the candles of a trading date start at 21:00 ET on the calendar day before it (Sunday for Monday). This is a change in API release 5.0.0, not in the SDK, which sends `extended` as before. For the previous behavior, pass `premarket: true, postmarket: true` instead of `extended: true`. Daily, weekly, monthly and yearly candles never include extended hours, as before.
 - `stocks.quotes()` now requests `stocks/quotes/` instead of the deprecated `stocks/bulkquotes/`, and checks the status of that service before a retry. The method, its parameters and its output are unchanged.
 
 ### Fixed

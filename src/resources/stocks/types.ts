@@ -10,6 +10,10 @@ export const StocksCandlesInputSchema = z
 		countback: z.number().optional(),
 		extended: z.boolean().optional(),
 		adjustsplits: z.boolean().optional(),
+		premarket: z.boolean().optional(),
+		regular: z.boolean().optional(),
+		postmarket: z.boolean().optional(),
+		overnight: z.boolean().optional(),
 	})
 	.passthrough();
 
