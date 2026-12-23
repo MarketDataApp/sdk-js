@@ -9,6 +9,7 @@
 		"chart:echarts": "tsx charts/echarts/index.ts",
 		"chart:chartjs": "tsx charts/chartjs/index.ts",
 		"chart:plotly": "tsx charts/plotly/index.ts",
+		"chart:simul8or": "tsx charts/simul8or/index.ts",
 		"chart:highcharts": "tsx charts/highcharts-stock/index.ts",
 		"monitor": "tsx options_chain_monitor/index.ts"
 	},
