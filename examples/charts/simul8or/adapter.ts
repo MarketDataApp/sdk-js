@@ -1,4 +1,4 @@
-import type { Bar } from "../_shared/candles";
+import type { Bar } from "../_shared/bar";
 
 export function toStockChartData(bars: Bar[]) {
 	// Market Data returns epoch seconds; StockChart expects milliseconds.

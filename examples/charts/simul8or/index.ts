@@ -23,11 +23,11 @@ function renderHtml(symbol: string, bars: Bar[]): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${symbol} — Simul8or Stock Charts</title>
-  <link rel="stylesheet" href="${CDN}/stock-chart.css" />
-  <script src="${CDN}/indicators.js"></script>
-  <script src="${CDN}/patterns.js"></script>
-  <script src="${CDN}/emoji-data.js"></script>
-  <script src="${CDN}/stock-chart.js"></script>
+  <link rel="stylesheet" href="${CDN}/stock-chart.css" integrity="sha384-1pCpU683yDuPS85ZFsOrfQ4CqOg/BLFX6GRndRdK/FVC9bp6gww4GlMLz3zYiNTZ" crossorigin="anonymous" />
+  <script src="${CDN}/indicators.js" integrity="sha384-bYvjw6TWOpYgvkSpQIhxafMBylOvprHUbVsyJA3c/4glIyButN0zGmxjUe2D2eww" crossorigin="anonymous"></script>
+  <script src="${CDN}/patterns.js" integrity="sha384-i7+rWAkKDd5tBNJIjw+tOF3KOnt255OqT8C22dVsKu1IEbNuTKdI6LPXmCx/umH0" crossorigin="anonymous"></script>
+  <script src="${CDN}/emoji-data.js" integrity="sha384-d+tzotm/H+anOw1AEXUWrJ+GZit9YOu1DDHmIxkD5tX/Lsc3OWvMySP+466ZJXkU" crossorigin="anonymous"></script>
+  <script src="${CDN}/stock-chart.js" integrity="sha384-9bi6tKYkQ45bJi5Y4Sj1khV4m6KOFuUD+9EDT7SFjQWYwaC8FsegciSbPSSV0kkQ" crossorigin="anonymous"></script>
   <style>
     html, body { margin: 0; background: #111; color: #eee; font: 14px system-ui, sans-serif; }
     header { padding: 12px 16px; border-bottom: 1px solid #222; }
