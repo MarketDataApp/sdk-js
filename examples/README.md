@@ -21,7 +21,7 @@ Five candlestick examples on a common dataset (1 year of AAPL daily candles). Ea
 | [Simul8or JavaScript Stock Charts](./charts/simul8or) | `pnpm chart:simul8or` | `simul8or.html` | [MIT with required attribution](https://github.com/day-trading-simulator/javascript-stock-charts/blob/v4.1.2/LICENSE) |
 | [Highcharts Stock](./charts/highcharts-stock) | `pnpm chart:highcharts` | `highcharts-stock.html` | Commercial (free for non-commercial only) |
 
-The shared candle-fetch + browser-open helpers live in [`charts/_shared/candles.ts`](./charts/_shared/candles.ts), so each `index.ts` is just the library-specific wiring.
+The shared helpers live in [`charts/_shared`](./charts/_shared): `candles.ts` fetches the candles and `browser.ts` opens the page, so each `index.ts` is just the library-specific wiring.
 
 > Chart.js isn't in this set because it has no native candlestick type — it needs the `chartjs-chart-financial` plugin. It's used below for an options-chain example instead.
 
