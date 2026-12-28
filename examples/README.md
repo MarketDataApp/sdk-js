@@ -11,13 +11,14 @@ Set `MARKETDATA_TOKEN` in a root-level `.env` or in your shell if you want authe
 
 ## Chart libraries on `stocks.candles`
 
-Four candlestick examples on a common dataset (1 year of AAPL daily candles). Each script writes a self-contained HTML file next to itself and opens it in your default browser. The chart library is loaded from a public CDN — there are no per-library `npm install` steps.
+Five candlestick examples on a common dataset (1 year of AAPL daily candles). Each script writes a self-contained HTML file next to itself and opens it in your default browser. The chart library is loaded from a public CDN — there are no per-library `npm install` steps.
 
 | Library | Command | Output file | License |
 |---|---|---|---|
 | [TradingView Lightweight Charts](./charts/lightweight-charts) | `pnpm chart:lightweight` | `lightweight-charts.html` | Apache-2.0 |
 | [Apache ECharts](./charts/echarts) | `pnpm chart:echarts` | `echarts.html` | Apache-2.0 |
 | [Plotly.js](./charts/plotly) | `pnpm chart:plotly` | `plotly.html` | MIT |
+| [Simul8or JavaScript Stock Charts](./charts/simul8or) | `pnpm chart:simul8or` | `simul8or.html` | [MIT with required attribution](https://github.com/day-trading-simulator/javascript-stock-charts/blob/v4.1.2/LICENSE) |
 | [Highcharts Stock](./charts/highcharts-stock) | `pnpm chart:highcharts` | `highcharts-stock.html` | Commercial (free for non-commercial only) |
 
 The shared candle-fetch + browser-open helpers live in [`charts/_shared/candles.ts`](./charts/_shared/candles.ts), so each `index.ts` is just the library-specific wiring.

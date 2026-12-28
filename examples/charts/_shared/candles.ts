@@ -5,16 +5,9 @@
  */
 import { spawn } from "node:child_process";
 import { MarketDataClient } from "@marketdata/sdk";
+import type { Bar } from "./bar";
 
-export interface Bar {
-	/** Epoch seconds, as returned by the API. */
-	time: number;
-	open: number;
-	high: number;
-	low: number;
-	close: number;
-	volume: number;
-}
+export type { Bar } from "./bar";
 
 export interface FetchCandlesOptions {
 	symbol?: string;
