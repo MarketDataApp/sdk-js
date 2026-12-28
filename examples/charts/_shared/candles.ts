@@ -3,11 +3,11 @@
  * fetches the same dataset through the SDK so the diffs between
  * scripts are about chart wiring, not data loading.
  */
-import { spawn } from "node:child_process";
 import { MarketDataClient } from "@marketdata/sdk";
 import type { Bar } from "./bar";
 
 export type { Bar } from "./bar";
+export { openInBrowser } from "./browser";
 
 export interface FetchCandlesOptions {
 	symbol?: string;
@@ -45,18 +45,4 @@ export async function fetchDailyCandles(
 	}));
 
 	return { symbol, bars };
-}
-
-export function openInBrowser(path: string): void {
-	const openers: Record<string, string> = {
-		darwin: "open",
-		win32: "start",
-		linux: "xdg-open",
-	};
-	const opener = openers[process.platform];
-	if (!opener) {
-		console.log(`Open manually: ${path}`);
-		return;
-	}
-	spawn(opener, [path], { detached: true, stdio: "ignore" }).unref();
 }
