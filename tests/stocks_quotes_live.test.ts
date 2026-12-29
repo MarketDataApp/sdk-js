@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MarketDataClient } from "@/client";
+import { PaymentRequiredError } from "@/error";
 import { fetchMock, realFetch } from "./setup";
 
 const YEAR_2000 = Date.UTC(2000, 0, 1) / 1000;
@@ -55,5 +56,32 @@ describe("stocks.quotes (live API)", () => {
 		expect(Number.isInteger(quote.updated)).toBe(true);
 		expect(quote.updated).toBeGreaterThan(YEAR_2000);
 		expect(quote.updated).toBeLessThan(YEAR_2100);
+	});
+
+	it("resolves a cached AAPL quote to a row or to an empty cache miss", {
+		timeout: 60_000,
+	}, async () => {
+		fetchMock.mockImplementation(realFetch);
+		const client = new MarketDataClient();
+		const pending = client.stocks.quotes("AAPL", {
+			mode: "cached",
+			maxage: "1min",
+		});
+
+		// Cached mode needs a paid plan: demo mode gets a 402.
+		if (!client.token) {
+			await expect(pending).rejects.toBeInstanceOf(PaymentRequiredError);
+			return;
+		}
+
+		const rows = await pending;
+		expect([
+			{ rows: 1, no_data: false, cacheMiss: false },
+			{ rows: 0, no_data: true, cacheMiss: true },
+		]).toContainEqual({
+			rows: rows.length,
+			no_data: pending.no_data,
+			cacheMiss: pending.cacheMiss,
+		});
 	});
 });
