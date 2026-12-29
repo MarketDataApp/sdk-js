@@ -14,6 +14,7 @@ import type {
 } from "@/types";
 import {
 	getDataRecords,
+	isCacheMiss,
 	MarketDataPromise,
 	type ResponseFormat,
 	transformHumanKeys,
@@ -92,6 +93,7 @@ export abstract class BaseResource {
 		);
 
 		let noData = false;
+		let cacheMiss = false;
 		const result = this._makeRequest<Record<string, unknown>>(
 			path,
 			validated as MarketDataParams,
@@ -103,6 +105,7 @@ export abstract class BaseResource {
 		).andThen((response) => {
 			if (isNoData(response)) {
 				noData = true;
+				cacheMiss = isCacheMiss(response);
 				return okAsync([]);
 			}
 			let data = response;
@@ -130,6 +133,7 @@ export abstract class BaseResource {
 		return MarketDataPromise.fromResult(result, saveBlobToFile, {
 			format,
 			isNoData: () => noData,
+			isCacheMiss: () => cacheMiss,
 		}) as TypedPromise<UnpackedObject<T>[], UnpackedObject<H>[], P>;
 	}
 

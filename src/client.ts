@@ -48,7 +48,11 @@ import type {
 	MarketDataResult,
 	UserRateLimits,
 } from "@/types";
-import { formatDurationLog } from "@/utils";
+import {
+	CACHE_MISS_BLOB,
+	CACHE_MISS_SENTINEL,
+	formatDurationLog,
+} from "@/utils";
 
 import pkg from "../package.json";
 
@@ -485,7 +489,8 @@ export class MarketDataClient implements IMarketDataClient {
 	 * @param service - The service path, used for status checks.
 	 * @param options - Rate-limit, abort, logging and 404 options.
 	 * @returns The parsed body: a Blob for CSV, the no-data sentinel or an
-	 *   empty Blob for a 404 unless `throwOn404` is set.
+	 *   empty Blob for a 404, or the cache-miss sentinel or Blob for a 204,
+	 *   unless `throwOn404` is set.
 	 * @throws `ServerError` for a retried 5xx, or `AbortError` wrapping the
 	 *   error of any other failure.
 	 */
@@ -554,6 +559,12 @@ export class MarketDataClient implements IMarketDataClient {
 					return new Blob([], { type: "text/csv" }) as unknown as T;
 				}
 				return NO_DATA_SENTINEL as unknown as T;
+			}
+
+			if (response.status === 204 && !options.throwOn404) {
+				return (this._isCsvRequest(params, schema)
+					? CACHE_MISS_BLOB
+					: CACHE_MISS_SENTINEL) as unknown as T;
 			}
 
 			if (!response.ok) {

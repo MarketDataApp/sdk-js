@@ -281,6 +281,8 @@ const client = new MarketDataClient();
 const quotes = await client.stocks.quotes("AAPL", { mode: Mode.CACHED });
 ```
 
+When the API's cache cannot serve a cached request, the result is empty and `cacheMiss` is `true` on the returned promise. See [no-data responses](client.md#no-data-responses).
+
 For more details, see the [API Data Mode documentation](https://www.marketdata.app/docs/api/universal-parameters/mode).
 
 ## Environment Variables Reference

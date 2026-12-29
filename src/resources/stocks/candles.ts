@@ -24,6 +24,7 @@ import {
 	easternDate,
 	encodePathSegment,
 	getDataRecords,
+	isCacheMiss,
 	MarketDataPromise,
 	normalizeArgs,
 	splitIntoInclusiveDateRanges,
@@ -148,18 +149,21 @@ export function candles(
 		baseQuery as MarketDataParams,
 		this.client.settings,
 	);
+	let cacheMiss = false;
 	if (wire.format === "csv") {
 		const parts = ranges.map(
 			(range) => requestRange(range) as unknown as MarketDataResult<Blob>,
 		);
 		return MarketDataPromise.fromResult(
-			ResultAsync.combine(parts).andThen((blobs) =>
-				mergeCsvBlobs(blobs, wire.headers !== "false"),
-			),
+			ResultAsync.combine(parts).andThen((blobs) => {
+				cacheMiss = blobs.some(isCacheMiss);
+				return mergeCsvBlobs(blobs, wire.headers !== "false");
+			}),
 			saveBlobToFile,
 			{
 				format: "csv",
 				isNoData: (v) => v instanceof Blob && v.size === 0,
+				isCacheMiss: () => cacheMiss,
 			},
 		) as unknown as TypedPromise<
 			StockCandleResponse,
@@ -173,6 +177,7 @@ export function candles(
 		requestRange(range).andThen((res) => {
 			if (isNoData(res)) {
 				sentinelCount++;
+				cacheMiss ||= isCacheMiss(res);
 				return okAsync(emptyCandleResponse(isHuman));
 			}
 			return okAsync(res);
@@ -187,6 +192,7 @@ export function candles(
 		saveBlobToFile,
 		{
 			isNoData: () => ranges.length > 0 && sentinelCount === ranges.length,
+			isCacheMiss: () => cacheMiss,
 			emptyValue: [] as unknown as StockCandleResponse &
 				StockCandleHumanResponse,
 		},

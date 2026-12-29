@@ -94,7 +94,7 @@ try {
 
 ### Multiple Contracts as CSV
 
-In CSV, several contracts resolve to one Blob: the header row once, then the rows of each contract. A contract with no data (a `404` or the API's no-data answer) adds no rows, and when no contract has data the Blob is empty and `no_data` is `true`. A contract that fails with another error rejects the whole call with that error.
+In CSV, several contracts resolve to one Blob: the header row once, then the rows of each contract. A contract with no data (a `404`, a `204` in cached mode, or the API's no-data answer) adds no rows, and when no contract has data the Blob is empty and `no_data` is `true`. A contract that fails with another error rejects the whole call with that error.
 
 ```typescript
 import { MarketDataClient, OutputFormat } from "@marketdata/sdk";
