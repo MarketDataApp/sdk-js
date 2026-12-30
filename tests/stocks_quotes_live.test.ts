@@ -63,11 +63,13 @@ describe("stocks.quotes (live API)", () => {
 	}, async () => {
 		fetchMock.mockImplementation(realFetch);
 		const client = new MarketDataClient();
-		// Outside the regular session the API refuses an extended cached quote
-		// with a 400.
+		// In the regular session the answer is a 204: no cached quote is 999 days
+		// old. Outside it the API serves the last close, whatever the ages are,
+		// and refuses an extended quote with a 400.
 		const pending = client.stocks.quotes("AAPL", {
 			mode: "cached",
-			maxage: "1min",
+			minage: "999d",
+			maxage: "999d",
 			extended: false,
 		});
 
@@ -78,13 +80,15 @@ describe("stocks.quotes (live API)", () => {
 		}
 
 		const rows = await pending;
-		expect([
-			{ rows: 1, no_data: false, cacheMiss: false },
-			{ rows: 0, no_data: true, cacheMiss: true },
-		]).toContainEqual({
+		const quoteCall = fetchMock.mock.calls
+			.map(([url]) => String(url).includes("/v1/stocks/quotes/"))
+			.lastIndexOf(true);
+		const response = await fetchMock.mock.results[quoteCall].value;
+		const missed = response.status === 204;
+		expect({
 			rows: rows.length,
 			no_data: pending.no_data,
 			cacheMiss: pending.cacheMiss,
-		});
+		}).toEqual({ rows: missed ? 0 : 1, no_data: missed, cacheMiss: missed });
 	});
 });

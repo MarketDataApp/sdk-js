@@ -178,7 +178,7 @@ export abstract class BaseResource {
 			includeApiVersion?: boolean;
 			skipRateLimitCheck?: boolean;
 			skipRetry?: boolean;
-			throwOn404?: boolean;
+			throwOnNoData?: boolean;
 		} = {},
 	): MarketDataResult<T> {
 		const finalParams = processParams(params, this.client.settings);

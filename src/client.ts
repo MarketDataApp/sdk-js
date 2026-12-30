@@ -201,7 +201,7 @@ export class MarketDataClient implements IMarketDataClient {
 			includeApiVersion: false,
 			service: Service.USER,
 			skipRateLimitCheck: true,
-			throwOn404: true,
+			throwOnNoData: true,
 		});
 		if (res.isErr()) {
 			if (res.error instanceof AuthenticationError) throw res.error;
@@ -234,7 +234,7 @@ export class MarketDataClient implements IMarketDataClient {
 			skipRetry?: boolean;
 			signal?: AbortSignal;
 			responseLogLevel?: LogLevel;
-			throwOn404?: boolean;
+			throwOnNoData?: boolean;
 		} = {},
 	): MarketDataResult<T> {
 		if (path.split("/").some((segment) => DOT_SEGMENT.test(segment))) {
@@ -257,7 +257,7 @@ export class MarketDataClient implements IMarketDataClient {
 				skipRetry: options.skipRetry,
 				signal: options.signal,
 				responseLogLevel: options.responseLogLevel,
-				throwOn404: options.throwOn404,
+				throwOnNoData: options.throwOnNoData,
 			},
 		);
 	}
@@ -334,7 +334,7 @@ export class MarketDataClient implements IMarketDataClient {
 			skipRetry?: boolean;
 			signal?: AbortSignal;
 			responseLogLevel?: LogLevel;
-			throwOn404?: boolean;
+			throwOnNoData?: boolean;
 		} = {},
 	): MarketDataResult<T> {
 		return ResultAsync.fromPromise(
@@ -487,10 +487,10 @@ export class MarketDataClient implements IMarketDataClient {
 	 * @param params - The processed query parameters.
 	 * @param schema - The schema a JSON body is parsed with, if any.
 	 * @param service - The service path, used for status checks.
-	 * @param options - Rate-limit, abort, logging and 404 options.
+	 * @param options - Rate-limit, abort, logging and no-data options.
 	 * @returns The parsed body: a Blob for CSV, the no-data sentinel or an
 	 *   empty Blob for a 404, or the cache-miss sentinel or Blob for a 204,
-	 *   unless `throwOn404` is set.
+	 *   unless `throwOnNoData` is set.
 	 * @throws `ServerError` for a retried 5xx, or `AbortError` wrapping the
 	 *   error of any other failure.
 	 */
@@ -504,7 +504,7 @@ export class MarketDataClient implements IMarketDataClient {
 			skipRateLimitCheck?: boolean;
 			signal?: AbortSignal;
 			responseLogLevel?: LogLevel;
-			throwOn404?: boolean;
+			throwOnNoData?: boolean;
 		} = {},
 	): Promise<T> {
 		let reserved = false;
@@ -552,16 +552,16 @@ export class MarketDataClient implements IMarketDataClient {
 			// Spec §5: 404 is "no data" — return an empty sentinel rather
 			// than throw. Resource pipelines downstream detect `s: "no_data"`
 			// and flag the returned MarketDataPromise as empty. Endpoints
-			// where 404 indicates a real error (e.g. /user/) opt in via
-			// `throwOn404` and fall through to _handleResponseError.
-			if (response.status === 404 && !options.throwOn404) {
+			// that always have data (e.g. /user/) set `throwOnNoData`, which
+			// turns off this reading of a 404 and of a 204.
+			if (response.status === 404 && !options.throwOnNoData) {
 				if (this._isCsvRequest(params, schema)) {
 					return new Blob([], { type: "text/csv" }) as unknown as T;
 				}
 				return NO_DATA_SENTINEL as unknown as T;
 			}
 
-			if (response.status === 204 && !options.throwOn404) {
+			if (response.status === 204 && !options.throwOnNoData) {
 				return (this._isCsvRequest(params, schema)
 					? CACHE_MISS_BLOB
 					: CACHE_MISS_SENTINEL) as unknown as T;
