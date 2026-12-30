@@ -63,9 +63,12 @@ describe("stocks.quotes (live API)", () => {
 	}, async () => {
 		fetchMock.mockImplementation(realFetch);
 		const client = new MarketDataClient();
+		// Outside the regular session the API refuses an extended cached quote
+		// with a 400.
 		const pending = client.stocks.quotes("AAPL", {
 			mode: "cached",
 			maxage: "1min",
+			extended: false,
 		});
 
 		// Cached mode needs a paid plan: demo mode gets a 402.
