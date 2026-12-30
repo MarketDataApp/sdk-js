@@ -224,6 +224,19 @@ if (!(await pending.hasData())) {
 }
 ```
 
+A `204` ends the same way. The API sends it, at no credit cost, when a `mode: "cached"` request asks for something that is not in its cache. The two mean different things: after a `204` the same request in live mode may have data, after a `404` it does not. `cacheMiss` tells them apart:
+
+```typescript
+const pending = client.stocks.quotes("AAPL", { mode: "cached" });
+let quotes = await pending;
+
+if (pending.cacheMiss) {
+  quotes = await client.stocks.quotes("AAPL", { mode: "live" });
+}
+```
+
+`options.quotes()` makes one request per contract, so `cacheMiss` is `true` when at least one contract got a `204`. The contracts that have data are still in the result, and `no_data` is `true` only when none has.
+
 A CSV request with no data ends the same way. The API's CSV no-data answer on a `200` (the placeholder `0` / `""`, or a `no_data` table) resolves to an empty Blob with `no_data: true`, and `save()` writes an empty file. A CSV error table (`s,errmsg` with `error`) raises the same error class as the JSON request, with the API's `errmsg` as the message instead of the raw table; a `404` stays no data, as in JSON. A leading UTF-8 byte order mark is removed from every CSV body. `options.quotes()` for several symbols and `stocks.candles()` split into ranges return one CSV Blob: the header row once, then the rows of each part; a part with no data adds no rows, and a part that fails raises its error.
 
 <a name="MarketDataPromise"></a>
@@ -235,6 +248,7 @@ class MarketDataPromise<T> extends Promise<T> {
   isCsv(): boolean;
   isHtml(): boolean;
   readonly no_data: boolean;
+  readonly cacheMiss: boolean;
   hasData(): Promise<boolean>;
   save(filename?: string): Promise<string>;
   saveToFile(filename?: string): Promise<string>;
@@ -245,7 +259,8 @@ class MarketDataPromise<T> extends Promise<T> {
 Every resource method returns a `MarketDataPromise<T>`. It is a regular `Promise<T>` — you `await` it to get the data — with a few extra response-model methods available before you unwrap it:
 
 - `isJson()` / `isCsv()` / `isHtml()`: reports the requested format.
-- `no_data`: `true` once the Promise resolves when the response had no data: a 404, or the CSV no-data answer.
+- `no_data`: `true` once the Promise resolves when the response had no data: a 404, a 204, or the CSV no-data answer.
+- `cacheMiss`: `true` once the Promise resolves when the API answered `204` to at least one request of the call: a `mode: "cached"` request for something that is not in its cache.
 - `hasData()`: awaits and returns whether the resolved value carries any rows.
 - `save(filename?)` / `saveToFile(filename?)`: persist the response to disk. Returns a `Promise<string>` resolving to the path written. Format is inferred from the extension when possible.
 - `blob()`: materialise the response as a [`Blob`](https://developer.mozilla.org/en-US/docs/Web/API/Blob).

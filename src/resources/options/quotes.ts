@@ -20,6 +20,7 @@ import type { MarketDataParams, MarketDataResult, TypedPromise } from "@/types";
 import {
 	encodePathSegment,
 	getDataRecords,
+	isCacheMiss,
 	MarketDataPromise,
 	normalizeArgs,
 	transformHumanKeys,
@@ -40,7 +41,8 @@ import type { OptionsResource } from "./index";
  *   object form carrying `symbols`.
  * @param params - Endpoint and universal parameters.
  * @returns A `MarketDataPromise` of the decoded quotes or a CSV Blob, with
- *   `no_data` true when no symbol has data. It rejects with
+ *   `no_data` true when no symbol has data and `cacheMiss` true when the API's
+ *   cache could not serve at least one of them. It rejects with
  *   `ValidationError` for an unknown `model`, or with the error class of the
  *   first failed symbol.
  */
@@ -117,18 +119,21 @@ export function quotes(
 		queryParams as MarketDataParams,
 		this.client.settings,
 	);
+	let cacheMiss = false;
 	if (wire.format === "csv") {
 		const parts = symbols.map(
 			(symbol) => requestSymbol(symbol) as unknown as MarketDataResult<Blob>,
 		);
 		return MarketDataPromise.fromResult(
-			ResultAsync.combine(parts).andThen((blobs) =>
-				mergeCsvBlobs(blobs, wire.headers !== "false"),
-			),
+			ResultAsync.combine(parts).andThen((blobs) => {
+				cacheMiss = blobs.some(isCacheMiss);
+				return mergeCsvBlobs(blobs, wire.headers !== "false");
+			}),
 			saveBlobToFile,
 			{
 				format: "csv",
 				isNoData: (v) => v instanceof Blob && v.size === 0,
+				isCacheMiss: () => cacheMiss,
 			},
 		) as unknown as TypedPromise<
 			OptionsQuotesResponse,
@@ -142,6 +147,7 @@ export function quotes(
 		return requestSymbol(symbol).andThen((data) => {
 			if (isNoData(data)) {
 				sentinelCount++;
+				cacheMiss ||= isCacheMiss(data);
 				return okAsync([] as unknown as ReturnType<typeof getDataRecords>);
 			}
 			const finalData = useHuman ? transformHumanKeys(data) : data;
@@ -166,6 +172,7 @@ export function quotes(
 		saveBlobToFile,
 		{
 			isNoData: () => symbols.length > 0 && sentinelCount === symbols.length,
+			isCacheMiss: () => cacheMiss,
 			emptyValue: [] as unknown as OptionsQuotesResponse &
 				OptionsQuotesHumanResponse,
 		},

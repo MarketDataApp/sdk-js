@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MarketDataClient } from "@/client";
+import { PaymentRequiredError } from "@/error";
 import { fetchMock, realFetch } from "./setup";
 
 const YEAR_2000 = Date.UTC(2000, 0, 1) / 1000;
@@ -55,5 +56,39 @@ describe("stocks.quotes (live API)", () => {
 		expect(Number.isInteger(quote.updated)).toBe(true);
 		expect(quote.updated).toBeGreaterThan(YEAR_2000);
 		expect(quote.updated).toBeLessThan(YEAR_2100);
+	});
+
+	it("resolves a cached AAPL quote to a row or to an empty cache miss", {
+		timeout: 60_000,
+	}, async () => {
+		fetchMock.mockImplementation(realFetch);
+		const client = new MarketDataClient();
+		// In the regular session the answer is a 204: no cached quote is 999 days
+		// old. Outside it the API serves the last close, whatever the ages are,
+		// and refuses an extended quote with a 400.
+		const pending = client.stocks.quotes("AAPL", {
+			mode: "cached",
+			minage: "999d",
+			maxage: "999d",
+			extended: false,
+		});
+
+		// Cached mode needs a paid plan: demo mode gets a 402.
+		if (!client.token) {
+			await expect(pending).rejects.toBeInstanceOf(PaymentRequiredError);
+			return;
+		}
+
+		const rows = await pending;
+		const quoteCall = fetchMock.mock.calls
+			.map(([url]) => String(url).includes("/v1/stocks/quotes/"))
+			.lastIndexOf(true);
+		const response = await fetchMock.mock.results[quoteCall].value;
+		const missed = response.status === 204;
+		expect({
+			rows: rows.length,
+			no_data: pending.no_data,
+			cacheMiss: pending.cacheMiss,
+		}).toEqual({ rows: missed ? 0 : 1, no_data: missed, cacheMiss: missed });
 	});
 });

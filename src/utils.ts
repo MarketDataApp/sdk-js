@@ -203,6 +203,23 @@ export type UnpackedObject<T> = { [K in keyof T]: Unpacked<T[K]> };
 
 type SaveBlobToFile = (blob: Blob, filename?: string) => Promise<string>;
 
+/** The value of a JSON request answered with an empty 204; compared by identity. */
+export const CACHE_MISS_SENTINEL = Object.freeze({ s: "no_data" as const });
+
+/** The value of a CSV request answered with an empty 204; compared by identity. */
+export const CACHE_MISS_BLOB = new Blob([], { type: "text/csv" });
+
+/**
+ * Tells whether a fetched value stands for an empty 204: a request in cached
+ * mode that the API's cache could not serve.
+ *
+ * @param raw - The value the client's fetch resolved to.
+ * @returns True for the JSON or the CSV cache-miss value.
+ */
+export function isCacheMiss(raw: unknown): boolean {
+	return raw === CACHE_MISS_SENTINEL || raw === CACHE_MISS_BLOB;
+}
+
 export type ResponseFormat = "json" | "csv" | "html";
 
 export class MarketDataPromise<T> extends Promise<T> {
@@ -213,7 +230,18 @@ export class MarketDataPromise<T> extends Promise<T> {
 	private _saveBlobToFile?: SaveBlobToFile;
 	private _format: ResponseFormat = "json";
 	private _noData = false;
+	private _cacheMiss = false;
 
+	/**
+	 * Wraps a result in a promise that carries the response metadata.
+	 *
+	 * @param result - The result of the call.
+	 * @param saveBlobToFile - Writes the value to disk for `save()`.
+	 * @param meta - The format, how to read `no_data` and `cacheMiss` from the
+	 *   value, and the value to resolve to when there is no data. Without
+	 *   `isCacheMiss`, the value itself is checked.
+	 * @returns A promise of the value; it rejects with the result's error.
+	 */
 	static fromResult<T>(
 		result: ResultAsync<T, MarketDataClientError>,
 		saveBlobToFile: SaveBlobToFile,
@@ -221,6 +249,7 @@ export class MarketDataPromise<T> extends Promise<T> {
 			format?: ResponseFormat;
 			noData?: boolean;
 			isNoData?: (value: T) => boolean;
+			isCacheMiss?: (value: T) => boolean;
 			emptyValue?: T;
 		} = {},
 	): MarketDataPromise<T> {
@@ -229,6 +258,7 @@ export class MarketDataPromise<T> extends Promise<T> {
 		mp = new MarketDataPromise<T>((resolve, reject) => {
 			result.match(
 				(v) => {
+					mp._cacheMiss = (meta.isCacheMiss ?? isCacheMiss)(v);
 					if (meta.isNoData?.(v)) {
 						mp._noData = true;
 						resolve(hasEmptyValue ? (meta.emptyValue as T) : v);
@@ -260,14 +290,23 @@ export class MarketDataPromise<T> extends Promise<T> {
 		return this._format === "html";
 	}
 
-	/** True when the server returned 404, translated to an empty result. */
+	/** True when the server returned 404 or 204, translated to an empty result. */
 	public get no_data(): boolean {
 		return this._noData;
 	}
 
 	/**
+	 * True once the promise resolves when the API answered 204 to at least one
+	 * request of the call: it asked for cached data that is not in the API's
+	 * cache, so the same request in live mode may have data.
+	 */
+	public get cacheMiss(): boolean {
+		return this._cacheMiss;
+	}
+
+	/**
 	 * Resolves to whether the response actually carries data. Awaits the
-	 * underlying value; returns false for 404-translated empties or any
+	 * underlying value; returns false for 404- or 204-translated empties or any
 	 * empty array / Blob of zero length.
 	 */
 	public async hasData(): Promise<boolean> {
